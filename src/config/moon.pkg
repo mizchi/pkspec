@@ -1,0 +1,13 @@
+import {
+  "mizchi/pkspec/src/loader",
+  "mizchi/pkl",
+  "moonbitlang/core/json",
+  "moonbitlang/async",
+  "moonbitlang/core/env",
+}
+
+warnings = "-29"
+
+options(
+  targets: { "config.mbt": [ "native" ], "config_wbtest.mbt": [ "native" ] },
+)

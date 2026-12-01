@@ -59,10 +59,11 @@ test "audience_note_rewrite" {
     #|  }
     #|
   let got = mig(in_)
-  for want in [
-    "audienceNotes {", "[\"pm\"] = \"PM line\"", "[\"end-user\"] = \"user line\"",
-    "[\"operator\"] = \"op line\"", "[\"api\"] = \"api line\"",
-  ] {
+  for
+    want in [
+      "audienceNotes {", "[\"pm\"] = \"PM line\"", "[\"end-user\"] = \"user line\"",
+      "[\"operator\"] = \"op line\"", "[\"api\"] = \"api line\"",
+    ] {
     assert_true(contains(got, want))
   }
   assert_eq(count_substr(got, "audienceNotes {"), 1)
@@ -193,12 +194,11 @@ test "pre_abstract_implementation_flat_rewrite" {
     #|  }
     #|
   let got = mig(in_)
-  for want in [
-    "new CodeImpl { at = \"internal/x.go:Foo\" }",
-    "new DocImpl { at = \"docs/y.md#bar\" }",
-    "new TestImpl { at = \"Test.pkl#baz\" }",
-    "new TaskImpl { at = \"Taskfile.pkl#release\" }",
-  ] {
+  for
+    want in [
+      "new CodeImpl { at = \"internal/x.go:Foo\" }", "new DocImpl { at = \"docs/y.md#bar\" }",
+      "new TestImpl { at = \"Test.pkl#baz\" }", "new TaskImpl { at = \"Taskfile.pkl#release\" }",
+    ] {
     assert_true(contains(got, want))
   }
   assert_false(contains(got, "new Implementation {"))
@@ -427,12 +427,12 @@ test "inline_covers_all_four_scalar_names" {
     #|  }
     #|
   let got = mig(in_)
-  for want in [
-    "inlineStdout = new InlineSnapshot {}",
-    "inlineStderr = new InlineSnapshot { state = \"match\"; value = \"err\\n\" }",
-    "inlineHttpBody = new InlineSnapshot { state = \"match\"; value = \"{}\" }",
-    "inlineConsoleLog = new InlineSnapshot {}",
-  ] {
+  for
+    want in [
+      "inlineStdout = new InlineSnapshot {}", "inlineStderr = new InlineSnapshot { state = \"match\"; value = \"err\\n\" }",
+      "inlineHttpBody = new InlineSnapshot { state = \"match\"; value = \"{}\" }",
+      "inlineConsoleLog = new InlineSnapshot {}",
+    ] {
     assert_true(contains(got, want))
   }
 }

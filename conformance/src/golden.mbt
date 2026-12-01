@@ -5,7 +5,7 @@
 pub struct Golden {
   stdout : String
   stderr : String
-  exit : Int
+  exit : Int32
   fs_delta : Array[String]
   fs_deleted : Array[String]
 }
@@ -17,11 +17,11 @@ fn golden_dir(root : String, s : Scenario) -> String {
 
 ///|
 /// Read a previously captured golden for scenario `s` under `root`.
-pub async fn load_golden(root : String, s : Scenario) -> Golden raise {
+pub async fn load_golden(root : String, s : Scenario) -> Golden {
   let dir = golden_dir(root, s)
   let stdout = read_text(dir + "/stdout")
   let exit_raw = read_text(dir + "/exit")
-  let exit = try @string.parse_int(exit_raw.trim()) catch {
+  let exit = @string.parse_int(exit_raw.trim()) catch {
     _ => raise ScenarioError("golden \{s.id}: bad exit file")
   }
   let stderr = if @xfs.exists(dir + "/stderr") {
@@ -31,11 +31,11 @@ pub async fn load_golden(root : String, s : Scenario) -> Golden raise {
   }
   let fs_delta = read_delta(dir + "/fsdelta")
   let fs_deleted = read_delta(dir + "/fsdeleted")
-  Golden::{ stdout, stderr, exit, fs_delta, fs_deleted }
+  Golden::{ stdout, stderr, exit, fs_delta, fs_deleted, }
 }
 
 ///|
-async fn read_text(path : String) -> String raise {
+async fn read_text(path : String) -> String {
   let data = @xfs.read_file(path)
   bytes_to_string(data.binary())
 }
@@ -47,10 +47,8 @@ async fn read_delta(path : String) -> Array[String] {
   if !@xfs.exists(path) {
     return []
   }
-  let text = try read_text(path) catch {
-    _ => return []
-  }
-  match (try @json.parse(text) catch { _ => Json::null() }) {
+  let text = read_text(path) catch { _ => return [] }
+  match (@json.parse(text) catch { _ => Json::null() }) {
     Array(a) => {
       let out : Array[String] = []
       for e in a {
@@ -75,7 +73,7 @@ pub async fn capture_golden(
   root : String,
   s : Scenario,
   res : RunResult,
-) -> Unit raise {
+) -> Unit {
   let dir = golden_dir(root, s)
   if !@xfs.exists(dir) {
     @xfs.mkdir(dir, recursive=true)

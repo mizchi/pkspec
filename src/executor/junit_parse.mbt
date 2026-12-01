@@ -28,7 +28,7 @@ fn parse_junit_suites(body : String) -> Array[PwSuite] {
           let suite_name = attr_get(attrs, "name")
           let cases : Array[PwCase] = []
           if self_close {
-            suites.push(PwSuite::{ name: suite_name, cases })
+            suites.push(PwSuite::{ name: suite_name, cases, })
             i = i + 1
             continue
           }
@@ -57,15 +57,12 @@ fn parse_junit_suites(body : String) -> Array[PwSuite] {
                   j = next + 1
                   continue
                 }
-              XmlClose(n2) =>
-                if n2 == "testsuite" {
-                  depth = depth - 1
-                }
+              XmlClose(n2) => if n2 == "testsuite" { depth = depth - 1 }
               _ => ()
             }
             j = j + 1
           }
-          suites.push(PwSuite::{ name: suite_name, cases })
+          suites.push(PwSuite::{ name: suite_name, cases, })
           i = i + 1
           continue
         }
@@ -83,20 +80,20 @@ fn parse_junit_suites(body : String) -> Array[PwSuite] {
 /// `<failure>` / `<error>` / `<skipped>` child and captures its `message`.
 fn parse_testcase(
   toks : Array[XmlTok],
-  idx : Int,
+  idx : Int32,
   attrs : Array[(String, String)],
   self_close : Bool,
-) -> (PwCase, Int) {
+) -> (PwCase, Int32) {
   let name = attr_get(attrs, "name")
   if self_close {
-    return (PwCase::{ name, child: "", message: "" }, idx)
+    return (PwCase::{ name, child: "", message: "", }, idx)
   }
   let mut child = ""
   let mut message = ""
   let mut j = idx + 1
   while j < toks.length() {
     match toks[j] {
-      XmlOpen(n2, a2, _) => {
+      XmlOpen(n2, a2, _) =>
         if n2 == "failure" && child == "" {
           child = "failure"
           message = attr_get(a2, "message")
@@ -106,15 +103,14 @@ fn parse_testcase(
         } else if n2 == "skipped" && child == "" {
           child = "skipped"
         }
-        // Go's struct decode: failure takes priority via field order; once set
-        // we keep the first. Continue scanning to the close.
-      }
+      // Go's struct decode: failure takes priority via field order; once set
+      // we keep the first. Continue scanning to the close.
       XmlClose(n2) => if n2 == "testcase" { break }
       _ => ()
     }
     j = j + 1
   }
-  (PwCase::{ name, child, message }, j)
+  (PwCase::{ name, child, message, }, j)
 }
 
 ///|
@@ -153,7 +149,10 @@ fn tokenize_xml(body : String) -> Array[XmlTok] {
         i = skip_until(chars, i + 2, "?>")
         continue
       }
-      if i + 3 < n && chars[i + 1] == '!' && chars[i + 2] == '-' && chars[i + 3] == '-' {
+      if i + 3 < n &&
+        chars[i + 1] == '!' &&
+        chars[i + 2] == '-' &&
+        chars[i + 3] == '-' {
         i = skip_until(chars, i + 4, "-->")
         continue
       }
@@ -183,7 +182,7 @@ fn tokenize_xml(body : String) -> Array[XmlTok] {
 ///|
 /// Advance past the next occurrence of `marker`, returning the index just after
 /// it (or `n` if not found).
-fn skip_until(chars : Array[Char], from : Int, marker : String) -> Int {
+fn skip_until(chars : Array[Char], from : Int32, marker : String) -> Int32 {
   let m = marker.to_array()
   let n = chars.length()
   let mut i = from
@@ -206,7 +205,7 @@ fn skip_until(chars : Array[Char], from : Int, marker : String) -> Int {
 ///|
 /// Read a close-tag name starting just after `</`. Returns (name, index just
 /// after `>`).
-fn read_close_tag(chars : Array[Char], from : Int) -> (String, Int) {
+fn read_close_tag(chars : Array[Char], from : Int32) -> (String, Int32) {
   let n = chars.length()
   let buf = StringBuilder::new()
   let mut i = from
@@ -228,12 +227,15 @@ fn read_close_tag(chars : Array[Char], from : Int) -> (String, Int) {
 /// self_close, index just after `>`).
 fn read_open_tag(
   chars : Array[Char],
-  from : Int,
-) -> (String, Array[(String, String)], Bool, Int) {
+  from : Int32,
+) -> (String, Array[(String, String)], Bool, Int32) {
   let n = chars.length()
   let name_buf = StringBuilder::new()
   let mut i = from
-  while i < n && not(is_xml_space(chars[i])) && chars[i] != '>' && chars[i] != '/' {
+  while i < n &&
+        not(is_xml_space(chars[i])) &&
+        chars[i] != '>' &&
+        chars[i] != '/' {
     name_buf.write_char(chars[i])
     i = i + 1
   }
@@ -352,7 +354,7 @@ fn xml_unescape(s : String) -> String {
 }
 
 ///|
-fn sub_chars(chars : Array[Char], from : Int, to : Int) -> String {
+fn sub_chars(chars : Array[Char], from : Int32, to : Int32) -> String {
   let b = StringBuilder::new()
   for k in from..<to {
     b.write_char(chars[k])

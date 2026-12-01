@@ -14,7 +14,9 @@ fn write_manifest(
 ) -> String {
   let b = StringBuilder::new()
   b.write_string("{\n")
-  b.write_string("  \"protocol\": \{@adaptershim.json_str(adapter.protocol)},\n")
+  b.write_string(
+    "  \"protocol\": \{@adaptershim.json_str(adapter.protocol)},\n",
+  )
   b.write_string("  \"suite\": \{@adaptershim.json_str(suite.name)},\n")
   b.write_string("  \"adapter\": \{@adaptershim.json_str(adapter.id)},\n")
   // config: indented object with sorted keys.
@@ -109,7 +111,7 @@ fn write_indented_case(c : @adaptershim.ShimCase, b : StringBuilder) -> Unit {
 fn write_indented_json_object(
   m : Map[String, Json],
   b : StringBuilder,
-  depth : Int,
+  depth : Int32,
 ) -> Unit {
   if m.size() == 0 {
     b.write_string("{}")
@@ -140,7 +142,7 @@ fn write_indented_json_object(
 ///|
 /// Render a parsed JSON value MarshalIndent-style at `depth` (2-space levels),
 /// sorted object keys.
-fn indent_json(j : Json, depth : Int) -> String {
+fn indent_json(j : Json, depth : Int32) -> String {
   match j {
     Null => "null"
     True => "true"
@@ -176,7 +178,7 @@ fn indent_json(j : Json, depth : Int) -> String {
 }
 
 ///|
-fn indent_string_map(m : Map[String, String], depth : Int) -> String {
+fn indent_string_map(m : Map[String, String], depth : Int32) -> String {
   let obj : Map[String, Json] = {}
   for k, v in m {
     obj[k] = Json::string(v)
@@ -187,7 +189,7 @@ fn indent_string_map(m : Map[String, String], depth : Int) -> String {
 }
 
 ///|
-fn indent_string_array(a : Array[String], depth : Int) -> String {
+fn indent_string_array(a : Array[String], depth : Int32) -> String {
   let items : Array[Json] = []
   for v in a {
     items.push(Json::string(v))
@@ -196,7 +198,7 @@ fn indent_string_array(a : Array[String], depth : Int) -> String {
 }
 
 ///|
-fn indent(depth : Int) -> String {
+fn indent(depth : Int32) -> String {
   let b = StringBuilder::new()
   for _ in 0..<depth {
     b.write_string("  ")
@@ -217,7 +219,7 @@ async fn run_command(
   root : String,
   suite_env : Map[String, String],
   extra : Map[String, String],
-) -> (String, String) raise {
+) -> (String, String) {
   if cmd.argv.length() == 0 {
     raise @adaptershim.ShimError("empty command")
   }
@@ -499,7 +501,7 @@ fn jbool(j : Json?) -> Bool {
 }
 
 ///|
-fn jint(j : Json?) -> Int {
+fn jint(j : Json?) -> Int32 {
   match j {
     Some(Number(n, ..)) => n.to_int()
     _ => 0
@@ -507,7 +509,7 @@ fn jint(j : Json?) -> Int {
 }
 
 ///|
-fn jopt_int(j : Json?) -> Int? {
+fn jopt_int(j : Json?) -> Int32? {
   match j {
     Some(Number(n, ..)) => Some(n.to_int())
     _ => None

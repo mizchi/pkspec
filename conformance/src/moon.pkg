@@ -1,0 +1,24 @@
+import {
+  "mizchi/pkl",
+  "mizchi/x/process",
+  "mizchi/x/fs" @xfs,
+  "moonbitlang/async",
+  "moonbitlang/x/crypto",
+  "moonbitlang/x/sys",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+}
+
+pkgtype(kind: "executable")
+
+options(
+  targets: {
+    "scenario.mbt": [ "native" ],
+    "runner.mbt": [ "native" ],
+    "golden.mbt": [ "native" ],
+    "main.mbt": [ "native" ],
+    "differ_wbtest.mbt": [ "native" ],
+  },
+)

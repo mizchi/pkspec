@@ -107,7 +107,7 @@ fn now_rfc3339_ts() -> String {
 /// Append one timing record as a JSONL line to `path`, creating the parent
 /// directory as needed (Go `timing.Append`: O_APPEND|O_CREATE). A complete
 /// line per record; the file stays grep/jq-readable.
-async fn append_timing(path : String, r : TimingRecord) -> Unit raise {
+async fn append_timing(path : String, r : TimingRecord) -> Unit {
   let dir = parent_of_path(path)
   if dir != "" && not(@xfs.exists(dir)) {
     @xfs.mkdir(dir, recursive=true)
@@ -134,7 +134,7 @@ async fn record_timings(
   path : String,
   plan : @model.Plan,
   results : Array[@executor.Result],
-) -> Unit raise {
+) -> Unit {
   let env = env_tag()
   let ts = now_rfc3339_ts()
   for r in results {
@@ -169,10 +169,10 @@ async fn record_timings(
 async fn load_recent(
   path : String,
   env : String,
-  per_test_n : Int,
+  per_test_n : Int32,
 ) -> Map[String, Array[TimingRecord]] {
   let all : Map[String, Array[TimingRecord]] = Map::new()
-  let data = try? @xfs.read_file(path)
+  let data = Ok(@xfs.read_file(path)) catch { error => Err(error) }
   let text = match data {
     Ok(d) => bytes_to_str(d.binary())
     Err(_) => return all
@@ -182,7 +182,7 @@ async fn load_recent(
     if line.length() == 0 {
       continue
     }
-    let parsed = try? @json.parse(line)
+    let parsed = Ok(@json.parse(line)) catch { error => Err(error) }
     let obj = match parsed {
       Ok(Object(o)) => o
       _ => continue
@@ -265,7 +265,7 @@ priv struct ShardItem {
 /// Distribute `items` into `n` bins via greedy Longest-Processing-Time-first
 /// (Go `shard.LPT`): sort by duration DESC, name ASC tie-break; assign each to
 /// the lowest-index least-loaded bin. Bins returned in index order.
-fn lpt(items : Array[ShardItem], n : Int) -> Array[Array[ShardItem]] {
+fn lpt(items : Array[ShardItem], n : Int32) -> Array[Array[ShardItem]] {
   let nn = if n <= 0 { 1 } else { n }
   let bins : Array[Array[ShardItem]] = []
   for _ in 0..<nn {
@@ -275,16 +275,18 @@ fn lpt(items : Array[ShardItem], n : Int) -> Array[Array[ShardItem]] {
     return bins
   }
   let sorted = items.copy()
-  sorted.sort_by((a, b) => if a.duration_ms != b.duration_ms {
-    // duration DESC
-    if a.duration_ms > b.duration_ms {
-      -1
+  sorted.sort_by((a, b) => {
+    if a.duration_ms != b.duration_ms {
+      // duration DESC
+      if a.duration_ms > b.duration_ms {
+        -1
+      } else {
+        1
+      }
     } else {
-      1
+      // name ASC
+      lex_cmp(a.name, b.name)
     }
-  } else {
-    // name ASC
-    lex_cmp(a.name, b.name)
   })
   let loads : Array[Int64] = []
   for _ in 0..<nn {
@@ -309,15 +311,15 @@ fn lpt(items : Array[ShardItem], n : Int) -> Array[Array[ShardItem]] {
 fn shard_pick(
   names : Array[String],
   duration : (String) -> Int64,
-  k : Int,
-  n : Int,
+  k : Int32,
+  n : Int32,
 ) -> Array[String] {
   if k < 1 || k > n {
     return []
   }
   let items : Array[ShardItem] = []
   for name in names {
-    items.push(ShardItem::{ name, duration_ms: duration(name) })
+    items.push(ShardItem::{ name, duration_ms: duration(name), })
   }
   let bins = lpt(items, n)
   let out : Array[String] = []
@@ -382,8 +384,8 @@ fn shard_duration_fn(
 async fn apply_shard(
   candidates : Array[String],
   timings_path : String,
-  k : Int,
-  n : Int,
+  k : Int32,
+  n : Int32,
 ) -> Array[String] {
   let hist = load_recent(timings_path, env_tag(), 5)
   let dur_fn = shard_duration_fn(hist, candidates)
@@ -430,16 +432,18 @@ async fn pick_rerun_failed(
 ///|
 /// Parse `--shard K/N` (Go `parseShardSpec`): split on "/", both ints,
 /// require 1 <= K <= N. Returns (k, n) or raises with Go's wording.
-fn parse_shard_spec(s : String) -> (Int, Int) raise {
+fn parse_shard_spec(s : String) -> (Int32, Int32) raise {
   let parts = s.split("/").map(v => v.to_string()).collect()
   if parts.length() != 2 {
     raise SpecCliError("--shard must be K/N, got \{go_quote(s)}")
   }
-  let k = match (try? @string.parse_int(trim_space(parts[0]))) {
+  let k = match
+    (Ok(@string.parse_int(trim_space(parts[0]))) catch { error => Err(error) }) {
     Ok(v) => v
     Err(_) => raise SpecCliError("--shard K: invalid")
   }
-  let n = match (try? @string.parse_int(trim_space(parts[1]))) {
+  let n = match
+    (Ok(@string.parse_int(trim_space(parts[1]))) catch { error => Err(error) }) {
     Ok(v) => v
     Err(_) => raise SpecCliError("--shard N: invalid")
   }
@@ -476,14 +480,15 @@ fn parse_go_duration_ms(s : String) -> Int64 {
     // Numeric part: [0-9.]+
     let num_start = i
     while i < chars.length() &&
-      ((chars[i] >= '0' && chars[i] <= '9') || chars[i] == '.') {
+          ((chars[i] >= '0' && chars[i] <= '9') || chars[i] == '.') {
       i = i + 1
     }
     if i == num_start {
       return 0L // expected a number
     }
     let num_str = s.substring(start=num_start, end=i)
-    let value = match (try? @string.parse_double(num_str)) {
+    let value = match
+      (Ok(@string.parse_double(num_str)) catch { error => Err(error) }) {
       Ok(v) => v
       Err(_) => return 0L
     }

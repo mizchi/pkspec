@@ -108,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           target="${{ matrix.target }}"
-          build="_build/native/release/build/src/cmd"
+          build="_build/native/release/build/mizchi/pkspec/src/cmd"
           mkdir -p dist
           # All six binaries renamed bare (no .exe) into one tarball.
           for name in pkspec pkspec-adapter-vitest pkspec-adapter-playwright \

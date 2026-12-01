@@ -422,7 +422,7 @@ local function tagSteps(
   for (s in items) { tagStep(prefix, s, runAlways) }
 }
 
-local function scenarioToTest(s: Scenario): base.Test = new {
+local function scenarioToTest(s: Scenario): base.Test = new base.Test {
   name = s.name
   description = s.description
   tags = s.tags

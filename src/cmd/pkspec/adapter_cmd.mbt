@@ -58,7 +58,7 @@ priv struct AdapterOverlay {
   spec_ref : Array[String]
   tags : Array[String]
   pending : Bool
-  timeout_sec : Int?
+  timeout_sec : Int32?
 }
 
 ///|
@@ -76,20 +76,20 @@ priv struct AdapterSuiteDef {
 ///|
 /// Aggregated adapter result (Go `adapter.Result`).
 priv struct AdapterResult {
-  mut total : Int
-  mut passed : Int
-  mut failed : Int
-  mut errored : Int
-  mut pending : Int
-  mut skipped : Int
+  mut total : Int32
+  mut passed : Int32
+  mut failed : Int32
+  mut errored : Int32
+  mut pending : Int32
+  mut skipped : Int32
   coverage : Array[CoverageReport]
 }
 
 ///|
 priv struct CoverageMetric {
   name : String
-  covered : Int
-  total : Int
+  covered : Int32
+  total : Int32
   pct : Double // 0 => derive from covered/total
 }
 
@@ -104,7 +104,7 @@ priv struct CoverageReport {
 ///|
 /// Entry point for `pkspec adapter ...` (Go `cmdAdapter`). Returns the process
 /// exit code.
-pub async fn run_adapter_cmd(rest : ArrayView[String]) -> Int {
+pub async fn run_adapter_cmd(rest : ArrayView[String]) -> Int32 {
   // Flag parsing (Go uses a flag.FlagSet; we hand-roll the same flags).
   let mut file = "Adapter.pkl"
   let mut suite = ""
@@ -144,7 +144,8 @@ pub async fn run_adapter_cmd(rest : ArrayView[String]) -> Int {
   // Go: filepath.Abs(file) recorded as the plan source path; the embedded
   // evaluator resolves the (relative) path + its amends chain.
   let abs = abs_path(file)
-  let plan = match (try? load_adapter_plan(file, abs)) {
+  let plan = match
+    (Ok(load_adapter_plan(file, abs)) catch { error => Err(error) }) {
     Ok(p) => p
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -153,7 +154,9 @@ pub async fn run_adapter_cmd(rest : ArrayView[String]) -> Int {
   }
   let run_root = if root != "" { abs_path(root) } else { "" }
   let result = match
-    (try? run_adapter_plan(plan, abs, run_root, suite, dry_run)) {
+    (Ok(run_adapter_plan(plan, abs, run_root, suite, dry_run)) catch {
+      error => Err(error)
+    }) {
     Ok(r) => r
     Err(e) => {
       eprintln_pkspec(err_message(e))

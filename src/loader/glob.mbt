@@ -10,7 +10,7 @@
 /// but Apple Pkl keys an `import*` Mapping LEXICOGRAPHICALLY and that key order
 /// is final (the evaluator does not re-sort). Ported from `lex_cmp` in
 /// `cmd/pkf/main.mbt` (different package, not importable here).
-fn lex_cmp(a : String, b : String) -> Int {
+fn lex_cmp(a : String, b : String) -> Int32 {
   let la = a.length()
   let lb = b.length()
   let min_len = if la < lb { la } else { lb }
@@ -105,9 +105,9 @@ fn brace_expand(pattern : String) -> Array[String] {
 ///|
 fn glob_segs(
   p : Array[StringView],
-  pi : Int,
+  pi : Int32,
   s : Array[StringView],
-  si : Int,
+  si : Int32,
 ) -> Bool {
   let mut pi = pi
   let mut si = si
@@ -144,7 +144,7 @@ fn glob_segment_matches(pat : String, seg : String) -> Bool {
 }
 
 ///|
-fn glob_seg_step(pat : String, pi : Int, seg : String, si : Int) -> Bool {
+fn glob_seg_step(pat : String, pi : Int32, seg : String, si : Int32) -> Bool {
   let mut pi = pi
   let mut si = si
   for ;; {
@@ -288,7 +288,7 @@ fn collect_glob_alt(
 ///|
 /// Recursion depth cap for `walk_glob`. `@fs.is_dir` follows symlinks, so a
 /// self-referential link (`a/link -> a`) would otherwise infinite-recurse.
-let walk_glob_max_depth : Int = 64
+let walk_glob_max_depth : Int32 = 64
 
 ///|
 fn seg_has_glob(seg : String) -> Bool {
@@ -313,15 +313,13 @@ fn walk_glob(
   rel_prefix : String,
   pattern : String,
   out : Array[String],
-  depth : Int,
+  depth : Int32,
 ) -> Unit raise {
   // Guard against symlink cycles (`is_dir` follows links): cap recursion depth.
   if depth > walk_glob_max_depth {
     return
   }
-  let entries = @fs.read_dir(dir) catch {
-    _ => return
-  }
+  let entries = @fs.read_dir(dir) catch { _ => return }
   for name in entries {
     if name == "." || name == ".." {
       continue
@@ -332,9 +330,7 @@ fn walk_glob(
       rel_prefix + "/" + name
     }
     let full = path_join(dir, name)
-    let is_dir = @fs.is_dir(full) catch {
-      _ => false
-    }
+    let is_dir = @fs.is_dir(full) catch { _ => false }
     if glob_match(pattern, rel) && !is_dir {
       out.push(rel)
     }

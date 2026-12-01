@@ -1,0 +1,37 @@
+import {
+  "mizchi/pkspec/src/config",
+  "mizchi/pkspec/src/model",
+  "mizchi/pkspec/src/executor",
+  "mizchi/pkspec/src/migrate",
+  "mizchi/pkspec/src/adaptershim",
+  "mizchi/x/fs" @xfs,
+  "mizchi/x/process",
+  "moonbitlang/async",
+  "moonbitlang/async/io",
+  "moonbitlang/async/stdio",
+  "moonbitlang/x/sys",
+  "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/string",
+  "moonbitlang/core/env",
+}
+
+warnings = "-29-20-6"
+
+pkgtype(kind: "executable")
+
+options(
+  targets: {
+    "main.mbt": [ "native" ],
+    "spec_cmds.mbt": [ "native" ],
+    "exec_cmd.mbt": [ "native" ],
+    "run_cmd.mbt": [ "native" ],
+    "migrate_cmd.mbt": [ "native" ],
+    "adapter_cmd.mbt": [ "native" ],
+    "adapter_run.mbt": [ "native" ],
+    "adapter_util.mbt": [ "native" ],
+    "doctor.mbt": [ "native" ],
+    "timings.mbt": [ "native" ],
+    "timings_wbtest.mbt": [ "native" ],
+  },
+)

@@ -24,19 +24,16 @@ fn default_contract() -> Contract {
 
 ///|
 fn scen(c : Contract) -> Scenario {
-  Scenario::{
-    id: "t",
-    fixture: "",
-    argv: [],
-    env: {},
-    setup: [],
-    contract: c,
-  }
+  Scenario::{ id: "t", fixture: "", argv: [], env: {}, setup: [], contract: c, }
 }
 
 ///|
-fn result(stdout~ : String = "", stderr~ : String = "", exit~ : Int = 0) -> RunResult {
-  RunResult::{ stdout, stderr, exit, fs_delta: [], fs_deleted: [] }
+fn result(
+  stdout~ : String = "",
+  stderr~ : String = "",
+  exit~ : Int32 = 0,
+) -> RunResult {
+  RunResult::{ stdout, stderr, exit, fs_delta: [], fs_deleted: [], }
 }
 
 // --- DiffJSON cases (differ_test.go) ---
@@ -131,7 +128,7 @@ test "marshal delta nil and empty equal" {
 ///|
 test "compare json ignore paths" {
   let c = default_contract()
-  let c = Contract::{ ..c, json: true, json_ignore_paths: ["taskfile"] }
+  let c = Contract::{ ..c, json: true, json_ignore_paths: ["taskfile"], }
   let s = scen(c)
   let want = Golden::{
     stdout: "{\"taskfile\":\"/tmp/a/Taskfile.pkl\",\"schemaVersion\":\"pkfire@0.10.0\"}",
@@ -144,14 +141,16 @@ test "compare json ignore paths" {
     stdout="{\"taskfile\":\"/tmp/DIFFERENT/Taskfile.pkl\",\"schemaVersion\":\"pkfire@0.10.0\"}",
   )
   assert_eq(compare(s, want, got), "")
-  let got2 = result(stdout="{\"taskfile\":\"/x\",\"schemaVersion\":\"pkfire@0.11.0\"}")
+  let got2 = result(
+    stdout="{\"taskfile\":\"/x\",\"schemaVersion\":\"pkfire@0.11.0\"}",
+  )
   assert_true(compare(s, want, got2) != "")
 }
 
 ///|
 test "strip json keys recursive" {
   let c = default_contract()
-  let c = Contract::{ ..c, json: true, json_ignore_paths: ["path"] }
+  let c = Contract::{ ..c, json: true, json_ignore_paths: ["path"], }
   let s = scen(c)
   let want = Golden::{
     stdout: "{\"findings\":[{\"path\":\"/tmp/a\",\"line\":3,\"kind\":\"x\"}]}",
@@ -160,9 +159,13 @@ test "strip json keys recursive" {
     fs_delta: [],
     fs_deleted: [],
   }
-  let got = result(stdout="{\"findings\":[{\"path\":\"/tmp/DIFF\",\"line\":3,\"kind\":\"x\"}]}")
+  let got = result(
+    stdout="{\"findings\":[{\"path\":\"/tmp/DIFF\",\"line\":3,\"kind\":\"x\"}]}",
+  )
   assert_eq(compare(s, want, got), "")
-  let got2 = result(stdout="{\"findings\":[{\"path\":\"/x\",\"line\":9,\"kind\":\"x\"}]}")
+  let got2 = result(
+    stdout="{\"findings\":[{\"path\":\"/x\",\"line\":9,\"kind\":\"x\"}]}",
+  )
   assert_true(compare(s, want, got2) != "")
 }
 
@@ -192,7 +195,7 @@ test "compare stderr contract" {
 ///|
 test "compare stdout non empty" {
   let c = default_contract()
-  let c = Contract::{ ..c, exit: true, stdout_non_empty: true }
+  let c = Contract::{ ..c, exit: true, stdout_non_empty: true, }
   let s = scen(c)
   let want = Golden::{
     stdout: "",
@@ -247,7 +250,12 @@ test "normalize durations replaces duration tokens only" {
 ///|
 test "exactStderr gates normalized progress modulo durations" {
   let c = default_contract()
-  let c = Contract::{ ..c, exit: true, exact_stderr: true, normalize_durations: true }
+  let c = Contract::{
+    ..c,
+    exit: true,
+    exact_stderr: true,
+    normalize_durations: true,
+  }
   let s = scen(c)
   let want = Golden::{
     stdout: "",
@@ -311,9 +319,12 @@ test "compare: normalizeDate makes a stale-date golden match today's candidate" 
     fs_delta: [],
     fs_deleted: [],
   }
-  let got = result(stdout="[warn] LINT-006: ... (today UTC: 2026-06-26)\n", exit=1)
+  let got = result(
+    stdout="[warn] LINT-006: ... (today UTC: 2026-06-26)\n",
+    exit=1,
+  )
   assert_eq(compare(s, want, got), "")
   // WITHOUT normalizeDate the same pair must DIFFER (proves normalization fired).
-  let c2 = Contract::{ ..default_contract(), exit: true, exact_stdout: true }
+  let c2 = Contract::{ ..default_contract(), exit: true, exact_stdout: true, }
   assert_true(compare(scen(c2), want, got) != "")
 }

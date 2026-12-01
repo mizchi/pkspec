@@ -130,7 +130,7 @@ async fn evaluate_ai(
   // is `<snapshot>.lock`, not the snapshot itself, because the snapshot is
   // rewritten atomically (tmp + rename) and an flock on it would be lost on the
   // rename. A failure to acquire the lock is unrecoverable (Go returns it).
-  let lock = match (try? acquire_ai_lock(path)) {
+  let lock = match (Ok(acquire_ai_lock(path)) catch { error => Err(error) }) {
     Ok(l) => l
     Err(e) =>
       return AiVerdict::{
@@ -181,7 +181,10 @@ async fn evaluate_ai_locked(
 
   // Miss / refresh: run the judge.
   let (run_ok, stdout, stderr, start_err) = run_judge(
-    a.cmd, body, a.prompt, judge_dir,
+    a.cmd,
+    body,
+    a.prompt,
+    judge_dir,
   )
   if start_err != "" {
     // Judge could not start (binary missing, etc.). Don't write a snapshot —
@@ -206,14 +209,14 @@ async fn evaluate_ai_locked(
     prompt_preview: preview,
     updated_at: now_rfc3339(),
   }
-  match (try? write_ai_snapshot(path, snap)) {
+  match (Ok(write_ai_snapshot(path, snap)) catch { error => Err(error) }) {
     Ok(_) => ()
     Err(e) =>
       @stdio.stderr.write(
         "[pkspec] warning: write ai snapshot \{a.snapshot_name}: \{e}\n",
       )
   }
-  AiVerdict::{ pass, explanation, from_cache: false, err: "" }
+  AiVerdict::{ pass, explanation, from_cache: false, err: "", }
 }
 
 ///|
@@ -234,13 +237,22 @@ async fn run_judge(
   // a temp-file redirect keeps `collect_output` (which itself drains stdout +
   // stderr) free of the concurrent-writer task plumbing. The temp dir lives
   // outside the workdir, so the body file is invisible to the fs-delta snapshot.
-  let tmpdir = match (try? @xfs.tmpdir(prefix="pkspec-ai-")) {
+  let tmpdir = match
+    (Ok(@xfs.tmpdir(prefix="pkspec-ai-")) catch { error => Err(error) }) {
     Ok(d) => d
     Err(e) => return (false, "", "", "\{e}")
   }
   let stdin_path = join_dir(tmpdir, "body")
   match
-    (try? @xfs.write_file(stdin_path, @utf8.encode(body[:]), create_mode=CreateOrTruncate)) {
+    (Ok(
+      @xfs.write_file(
+        stdin_path,
+        @utf8.encode(body[:]),
+        create_mode=CreateOrTruncate,
+      ),
+    ) catch {
+      error => Err(error)
+    }) {
     Ok(_) => ()
     Err(e) => return (false, "", "", "\{e}")
   }
@@ -262,8 +274,8 @@ async fn run_judge(
     e => (false, "", "", "\{e}")
   }
   // Best-effort cleanup of the temp body file + dir (never blocks the verdict).
-  let _ = try? @xfs.remove(stdin_path)
-  let _ = try? @xfs.rmdir(tmpdir)
+  let _ = Ok(@xfs.remove(stdin_path)) catch { error => Err(error) }
+  let _ = Ok(@xfs.rmdir(tmpdir)) catch { error => Err(error) }
   outcome
 }
 
@@ -276,7 +288,12 @@ fn trim_space(s : String) -> String {
   let mut lo = 0
   let mut hi = chars.length()
   fn is_space(c : Char) -> Bool {
-    c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\u{0b}' || c == '\u{0c}'
+    c == ' ' ||
+    c == '\t' ||
+    c == '\n' ||
+    c == '\r' ||
+    c == '\u{0b}' ||
+    c == '\u{0c}'
   }
 
   while lo < hi && is_space(chars[lo]) {
@@ -348,12 +365,12 @@ priv struct AiSnapshot {
 /// Read + decode an AI snapshot JSON file (Go `readAiSnapshot`). Any read /
 /// parse failure => None (treated as a miss).
 async fn read_ai_snapshot(path : String) -> AiSnapshot? {
-  let data = try? @xfs.read_file(path)
+  let data = Ok(@xfs.read_file(path)) catch { error => Err(error) }
   let text = match data {
     Ok(d) => bytes_to_string(d.binary())
     Err(_) => return None
   }
-  let parsed = try? @json.parse(text)
+  let parsed = Ok(@json.parse(text)) catch { error => Err(error) }
   match parsed {
     Ok(Object(o)) =>
       Some(AiSnapshot::{
@@ -381,7 +398,7 @@ fn ai_str(j : Json?) -> String {
 /// then atomic tmp+rename. The bytes match Go's
 /// `json.MarshalIndent(s, "", "  ")` field order + 2-space indent (modulo the
 /// volatile `updated_at`).
-async fn write_ai_snapshot(path : String, snap : AiSnapshot) -> Unit raise {
+async fn write_ai_snapshot(path : String, snap : AiSnapshot) -> Unit {
   let dir = parent_of(path)
   if dir != "" && not(@xfs.exists(dir)) {
     @xfs.mkdir(dir, recursive=true)
@@ -445,7 +462,7 @@ priv struct AiLock {
 /// open `<snapshot>.lock` (create-if-absent, read-write), and block on an
 /// exclusive flock. Mirrors Go's `os.OpenFile(O_CREATE|O_RDWR)` +
 /// `syscall.Flock(LOCK_EX)`.
-async fn acquire_ai_lock(snapshot_path : String) -> AiLock raise {
+async fn acquire_ai_lock(snapshot_path : String) -> AiLock {
   let dir = parent_of(snapshot_path)
   if dir != "" && not(@xfs.exists(dir)) {
     @xfs.mkdir(dir, recursive=true)

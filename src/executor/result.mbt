@@ -9,6 +9,7 @@
 /// Categorizes the result of a test, mirroring Go `executor.Outcome`. The
 /// integer order matches Go's `iota` (Passed=0 … Pending=5) and the
 /// `to_string` spellings match Go's `Outcome.String()`.
+#derive(Eq, Debug)
 pub(all) enum Outcome {
   Passed
   Failed
@@ -16,10 +17,10 @@ pub(all) enum Outcome {
   Skipped
   Flaky
   Pending
-} derive(Eq, Debug)
+}
 
 ///|
-impl Show for Outcome with output(self, logger) {
+impl Show for Outcome with fn output(self, logger) {
   logger.write_string(self.to_string())
 }
 
@@ -55,7 +56,7 @@ pub struct StepResult {
   name : String
   mut outcome : Outcome
   reasons : Array[String]
-  mut exit_code : Int
+  mut exit_code : Int32
   mut stdout : String
   mut stderr : String
   mut duration_ms : Int64
@@ -82,13 +83,13 @@ pub struct Result {
   name : String
   mut outcome : Outcome
   reasons : Array[String]
-  mut exit_code : Int
+  mut exit_code : Int32
   mut stdout : String
   mut stderr : String
   steps : Array[StepResult]
   mut duration_ms : Int64
-  mut attempts : Int
-  mut passed_attempts : Int
+  mut attempts : Int32
+  mut passed_attempts : Int32
   spec_ref : Array[String]
 }
 
@@ -121,22 +122,22 @@ pub fn Result::synthetic(
 /// Summarizes bucketed results for reporting + the exit code. Mirrors Go
 /// `executor.Tally`.
 pub struct Tally {
-  mut passed : Int
-  mut flaky : Int
-  mut failed : Int
-  mut errored : Int
-  mut pending : Int
-  mut skipped : Int
+  mut passed : Int32
+  mut flaky : Int32
+  mut failed : Int32
+  mut errored : Int32
+  mut pending : Int32
+  mut skipped : Int32
 }
 
 ///|
 pub fn Tally::new() -> Tally {
-  Tally::{ passed: 0, flaky: 0, failed: 0, errored: 0, pending: 0, skipped: 0 }
+  Tally::{ passed: 0, flaky: 0, failed: 0, errored: 0, pending: 0, skipped: 0, }
 }
 
 ///|
 /// Total tests reported (Go `Tally.Total`).
-pub fn Tally::total(self : Tally) -> Int {
+pub fn Tally::total(self : Tally) -> Int32 {
   self.passed +
   self.flaky +
   self.failed +
@@ -160,8 +161,8 @@ pub fn Tally::is_green(self : Tally) -> Bool {
 ///   - 1+ passes after >=1 failure -> Flaky if `flaky_ok`, else Failed.
 pub fn classify(
   last_outcome : Outcome,
-  attempts : Int,
-  passed : Int,
+  attempts : Int32,
+  passed : Int32,
   flaky_ok : Bool,
 ) -> Outcome {
   if passed == 0 {

@@ -11,14 +11,12 @@
 async test "read_module_source downloads package:// on cache miss then reads cache hit" {
   let zip = build_fixture_zip()
   let zip_sha = hex_of_bytes(zip)
+  let cache_root = @xfs.tmpdir(prefix="pkspec-read-module-")
+  defer (@xfs.rmdir(cache_root, recursive=true) catch { _ => () })
   @async.with_task_group(group => {
     let server = @async_http.Server(@socket.Addr::parse("127.0.0.1:0"))
     let port = server.addr.port()
-    // Key the cache dir on the ephemeral port so each run starts on a true
-    // cache MISS (ports differ run-to-run; no stale-cache cleanup needed).
-    set_temp_cache_root("read-module-\{port}")
-    let metadata =
-      "{\"packageZipUrl\":\"http://127.0.0.1:\{port}/p.zip\",\"packageZipChecksums\":{\"sha256\":\"\{zip_sha}\"}}"
+    let metadata = "{\"packageZipUrl\":\"http://127.0.0.1:\{port}/p.zip\",\"packageZipChecksums\":{\"sha256\":\"\{zip_sha}\"}}"
     group.spawn_bg(() => {
       defer server.close()
       // Request 1: metadata JSON
@@ -32,24 +30,22 @@ async test "read_module_source downloads package:// on cache miss then reads cac
         conn.end_response()
       }
       // Request 2: the zip bytes
-      {
-        let (conn, _) = server.accept()
-        defer conn.close()
-        ignore(conn.read_request())
-        conn.skip_request_body()
-        conn.send_response(200, "OK")
-        conn.write(zip)
-        conn.end_response()
-      }
+      let (conn, _) = server.accept()
+      defer conn.close()
+      ignore(conn.read_request())
+      conn.skip_request_body()
+      conn.send_response(200, "OK")
+      conn.write(zip)
+      conn.end_response()
     })
     let uri = "package://127.0.0.1:\{port}/rm/readmod@1.0.0#/dir/a.txt"
     // Cache miss: downloads then reads; `dir/a.txt` in the fixture is "A".
-    let first = read_module_source(uri)
+    let first = read_module_source(uri, cache_root~)
     assert_eq(first, "A")
     // The server served exactly two requests and is now torn down (its loop
     // exits after request 2). A second read must be served from the cache with
     // NO network access, proving the hit short-circuits the download.
-    let second = read_module_source(uri)
+    let second = read_module_source(uri, cache_root~)
     assert_eq(second, "A")
   })
 }

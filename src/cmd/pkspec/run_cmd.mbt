@@ -27,7 +27,7 @@
 // service.
 
 ///|
-async fn run_run_cmd(rest : ArrayView[String]) -> Int {
+async fn run_run_cmd(rest : ArrayView[String]) -> Int32 {
   // Pre-process pkspec-owned flags; forward the rest verbatim to `pkl test`.
   let mut allow_cmd = false
   let pkl_user_args : Array[String] = []
@@ -47,7 +47,8 @@ async fn run_run_cmd(rest : ArrayView[String]) -> Int {
 
   // Temp dir for the JUnit reports (Go's os.MkdirTemp). Cleaned up on the way
   // out regardless of how the run ends.
-  let tmp = match (try? @xfs.tmpdir(prefix="pkspec-junit-")) {
+  let tmp = match
+    (Ok(@xfs.tmpdir(prefix="pkspec-junit-")) catch { error => Err(error) }) {
     Ok(d) => d
     Err(e) => {
       eprintln_pkspec("create junit tempdir: \{e}")
@@ -63,11 +64,13 @@ async fn run_run_cmd(rest : ArrayView[String]) -> Int {
 
   // Stream pkl's stdout/stderr/stdin live (Go sets cmd.Stdout/Stderr/Stdin to
   // the parent's). `run_inherit` inherits all three from this process.
-  let pkl_err = try? @process.run_inherit("pkl", pkl_args[:], inherit_env=true)
+  let pkl_err = Ok(@process.run_inherit("pkl", pkl_args[:], inherit_env=true)) catch {
+    error => Err(error)
+  }
 
   // Read + summarize the JUnit reports.
-  let summary = try? load_junit_dir(tmp)
-  ignore(try? @xfs.rmdir(tmp, recursive=true))
+  let summary = Ok(load_junit_dir(tmp)) catch { error => Err(error) }
+  ignore(Ok(@xfs.rmdir(tmp, recursive=true)) catch { error => Err(error) })
 
   let tally = match summary {
     Ok(t) => t
@@ -118,9 +121,9 @@ async fn run_run_cmd(rest : ArrayView[String]) -> Int {
 /// (real fact/example failures), snapshot writes ("Example Output Written"),
 /// and the commit hint for a fresh-write run.
 priv struct JUnitTally {
-  suites : Int
-  hard_failures : Int
-  snapshot_writes : Int
+  suites : Int32
+  hard_failures : Int32
+  snapshot_writes : Int32
   snapshot_hint : String
 }
 
@@ -129,7 +132,7 @@ priv struct JUnitTally {
 /// `snapshotHint`). pkl writes one `<testsuite>` per module; `failures` on the
 /// root is the truth, and each `<failure message="Example Output Written">` is
 /// a snapshot write (not a hard failure).
-async fn load_junit_dir(dir : String) -> JUnitTally raise {
+async fn load_junit_dir(dir : String) -> JUnitTally {
   let entries = @xfs.readdir(dir, include_hidden=false)
   // Deterministic order (Go sorts names).
   let names : Array[String] = []
@@ -177,7 +180,7 @@ fn utf8_lossy(b : Bytes) -> String {
 /// Extract the integer `failures="N"` attribute from the root `<testsuite ...>`
 /// open tag. Returns 0 when absent (a malformed / empty report contributes no
 /// failures, matching Go's zero-value decode).
-fn parse_testsuite_failures(xml : String) -> Int {
+fn parse_testsuite_failures(xml : String) -> Int32 {
   match find_open_tag(xml, "testsuite") {
     Some(attrs) =>
       match attr_int(attrs, "failures") {
@@ -206,7 +209,7 @@ fn parse_testsuite_name(xml : String) -> String {
 /// SnapshotWrites). Scans for the literal message value inside a `message="..."`
 /// attribute of a `failure` element. pkl emits this exact string for a freshly
 /// written example snapshot.
-fn count_snapshot_writes(xml : String) -> Int {
+fn count_snapshot_writes(xml : String) -> Int32 {
   // Faithful-enough scan: count occurrences of the message attribute string
   // `message="Example Output Written"`. pkl uses this verbatim; the value
   // contains no XML-escapable characters, so a literal match is exact.
@@ -285,10 +288,10 @@ fn attr_str(attrs : String, key : String) -> String? {
 
 ///|
 /// Extract an integer attribute value `key="N"`.
-fn attr_int(attrs : String, key : String) -> Int? {
+fn attr_int(attrs : String, key : String) -> Int32? {
   match attr_str(attrs, key) {
     Some(s) =>
-      match (try? @string.parse_int(s)) {
+      match (Ok(@string.parse_int(s)) catch { error => Err(error) }) {
         Ok(n) => Some(n)
         Err(_) => None
       }
@@ -298,7 +301,7 @@ fn attr_int(attrs : String, key : String) -> Int? {
 
 ///|
 /// Count non-overlapping occurrences of `needle` in `s` (`needle` non-empty).
-fn count_substr(s : String, needle : String) -> Int {
+fn count_substr(s : String, needle : String) -> Int32 {
   if needle == "" {
     return 0
   }

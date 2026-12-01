@@ -44,35 +44,44 @@ async fn check_snapshot(
   refresh : Bool,
 ) -> SnapResult {
   match s {
-    None => SnapResult::{ ok: true, reason: "" }
+    None => SnapResult::{ ok: true, reason: "", }
     Some(snap) => {
       let path = snapshot_path(workdir, snap.name)
       if refresh {
-        match (try? snapshot_source(snap, actual, defaults, workdir)) {
+        match
+          (Ok(snapshot_source(snap, actual, defaults, workdir)) catch {
+            error => Err(error)
+          }) {
           Err(e) =>
             return SnapResult::{
               ok: false,
               reason: "snapshot \{go_quote(snap.name)}: refresh failed: \{e}",
             }
           Ok(bytes) =>
-            match (try? write_snapshot_bytes(path, bytes)) {
+            match
+              (Ok(write_snapshot_bytes(path, bytes)) catch {
+                error => Err(error)
+              }) {
               Err(e) =>
                 return SnapResult::{
                   ok: false,
                   reason: "snapshot \{go_quote(snap.name)}: write failed: \{e}",
                 }
-              Ok(_) => return SnapResult::{ ok: true, reason: "" }
+              Ok(_) => return SnapResult::{ ok: true, reason: "", }
             }
         }
       }
       // Read the committed snapshot file.
-      let existing = try? @xfs.read_file(path)
+      let existing = Ok(@xfs.read_file(path)) catch { error => Err(error) }
       match existing {
         Err(_) => {
           // Treat any read failure as "not found" (Go branches on
           // os.ErrNotExist; for the fixtures here the only failure mode is a
           // missing file). Write the initial snapshot + fail.
-          let bytes = match (try? snapshot_source(snap, actual, defaults, workdir)) {
+          let bytes = match
+            (Ok(snapshot_source(snap, actual, defaults, workdir)) catch {
+              error => Err(error)
+            }) {
             Ok(b) => b
             Err(e) =>
               return SnapResult::{
@@ -80,7 +89,10 @@ async fn check_snapshot(
                 reason: "snapshot \{go_quote(snap.name)}: source unavailable: \{e}",
               }
           }
-          match (try? write_snapshot_bytes(path, bytes)) {
+          match
+            (Ok(write_snapshot_bytes(path, bytes)) catch {
+              error => Err(error)
+            }) {
             Err(e) =>
               return SnapResult::{
                 ok: false,
@@ -100,10 +112,14 @@ async fn check_snapshot(
         Ok(data) => {
           let expected = bytes_to_string(data.binary())
           if expected == actual {
-            SnapResult::{ ok: true, reason: "" }
+            SnapResult::{ ok: true, reason: "", }
           } else {
             // Write `<path>.actual` for diff inspection (best effort).
-            ignore(try? @xfs.write_file(path + ".actual", actual))
+            ignore(
+              Ok(@xfs.write_file(path + ".actual", actual)) catch {
+                error => Err(error)
+              },
+            )
             SnapResult::{
               ok: false,
               reason: "snapshot \{go_quote(snap.name)} mismatch (actual saved at \{path}.actual):\n\{diff(expected, actual)}",
@@ -126,7 +142,7 @@ async fn snapshot_source(
   fallback : String,
   defaults : Defaults,
   workdir : String,
-) -> String raise {
+) -> String {
   match s.generator {
     None => fallback
     Some(gen) => {
@@ -145,13 +161,17 @@ async fn snapshot_source(
       }
       let env = merge_env([defaults.env, gen.env])
       let dir = resolve_dir(workdir, gen.workdir)
-      let spawn = try? @process.collect_output(
-        shell,
-        ["-c", cmd],
-        extra_env=env,
-        inherit_env=false,
-        cwd=dir,
-      )
+      let spawn = Ok(
+        @process.collect_output(
+          shell,
+          ["-c", cmd],
+          extra_env=env,
+          inherit_env=false,
+          cwd=dir,
+        ),
+      ) catch {
+        error => Err(error)
+      }
       match spawn {
         Err(e) => raise SnapshotError("generator could not start: \{e}")
         Ok((exit, out_data, err_data)) =>
@@ -169,10 +189,12 @@ async fn snapshot_source(
 }
 
 ///|
-priv suberror SnapshotError { SnapshotError(String) }
+priv suberror SnapshotError {
+  SnapshotError(String)
+}
 
 ///|
-impl Show for SnapshotError with output(self, logger) {
+impl Show for SnapshotError with fn output(self, logger) {
   let SnapshotError(msg) = self
   logger.write_string(msg)
 }
@@ -181,7 +203,7 @@ impl Show for SnapshotError with output(self, logger) {
 /// Write the snapshot bytes atomically-ish, mirroring Go `writeSnapshotBytes`:
 /// `MkdirAll(dir, 0o755)` then `WriteFile(path, body, 0o644)`. The body is the
 /// raw stream text (no escaping).
-async fn write_snapshot_bytes(path : String, body : String) -> Unit raise {
+async fn write_snapshot_bytes(path : String, body : String) -> Unit {
   let dir = parent_of(path)
   // Mirror Go's MkdirAll (idempotent): @fs.mkdir raises "File exists" on an
   // existing path even with recursive, so skip when the dir is already there.

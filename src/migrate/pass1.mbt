@@ -37,7 +37,9 @@ fn migrate_pass1(source : String, path : String) -> (String, Array[Note]) {
     let indent = entries[0].indent
     out.write_string("\{indent}audienceNotes {")
     if entries.length() == 1 {
-      out.write_string(" [\{quote_go(entries[0].key)}] = \{entries[0].value} }\n")
+      out.write_string(
+        " [\{quote_go(entries[0].key)}] = \{entries[0].value} }\n",
+      )
       return
     }
     out.write_string("\n")
@@ -74,7 +76,7 @@ fn migrate_pass1(source : String, path : String) -> (String, Array[Note]) {
         while acc_blocks.length() <= depth {
           acc_blocks.push([])
         }
-        acc_blocks[depth].push({ indent, key, value })
+        acc_blocks[depth].push({ indent, key, value, })
         depth = depth + opens - closes
         if depth < 0 {
           depth = 0
@@ -117,7 +119,7 @@ fn migrate_pass1(source : String, path : String) -> (String, Array[Note]) {
         while shell_acc.length() <= depth {
           shell_acc.push([])
         }
-        shell_acc[depth].push({ indent, body: "\{name} = \{rest}" })
+        shell_acc[depth].push({ indent, body: "\{name} = \{rest}", })
         depth = depth + opens - closes
         if depth < 0 {
           depth = 0
@@ -134,7 +136,7 @@ fn migrate_pass1(source : String, path : String) -> (String, Array[Note]) {
           while shell_acc.length() <= depth {
             shell_acc.push([])
           }
-          shell_acc[depth].push({ indent, body: "\{name} {\{body}}" })
+          shell_acc[depth].push({ indent, body: "\{name} {\{body}}", })
           i = i + 1
           block_handled = true
         }
@@ -253,7 +255,9 @@ fn migrate_pass1(source : String, path : String) -> (String, Array[Note]) {
           continue
         }
         out.write_string("\{indent}implementations {\n")
-        out.write_string("\{indent}  new \{impl_subclass(kind)} { at = \{at} }\n")
+        out.write_string(
+          "\{indent}  new \{impl_subclass(kind)} { at = \{at} }\n",
+        )
         out.write_string("\{indent}}\n")
         i = i + advance
         continue
@@ -310,11 +314,15 @@ fn migrate_pass1(source : String, path : String) -> (String, Array[Note]) {
 
     // Flush pending accumulators before a bare `}` closing line.
     if closes > opens && trimmed == "}" {
-      if depth >= 0 && depth < acc_blocks.length() && acc_blocks[depth].length() > 0 {
+      if depth >= 0 &&
+        depth < acc_blocks.length() &&
+        acc_blocks[depth].length() > 0 {
         flush_audience_notes(acc_blocks[depth])
         acc_blocks[depth] = []
       }
-      if depth >= 0 && depth < shell_acc.length() && shell_acc[depth].length() > 0 {
+      if depth >= 0 &&
+        depth < shell_acc.length() &&
+        shell_acc[depth].length() > 0 {
         flush_shell_expectations(shell_acc[depth])
         shell_acc[depth] = []
       }

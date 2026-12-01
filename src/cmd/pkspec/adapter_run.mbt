@@ -7,7 +7,7 @@
 async fn load_adapter_plan(
   rel : String,
   abs : String,
-) -> Map[String, AdapterSuiteDef] raise {
+) -> Map[String, AdapterSuiteDef] {
   let _ = abs
   let json = @config.eval_module_to_json(rel)
   parse_adapter_plan(json)
@@ -21,7 +21,8 @@ async fn load_adapter_plan(
 fn parse_adapter_plan(j : Json) -> Map[String, AdapterSuiteDef] raise {
   let top = match j {
     Object(o) => o
-    _ => raise @adaptershim.ShimError("adapter json: top-level is not an object")
+    _ =>
+      raise @adaptershim.ShimError("adapter json: top-level is not an object")
   }
   let root = match top.get("output") {
     Some(Object(out)) =>
@@ -205,7 +206,7 @@ async fn run_adapter_plan(
   run_root : String,
   only : String,
   dry_run : Bool,
-) -> AdapterResult raise {
+) -> AdapterResult {
   let result = AdapterResult::{
     total: 0,
     passed: 0,
@@ -242,7 +243,8 @@ async fn run_adapter_plan(
     let suite = plan.get(name).unwrap()
     let adapter = match suite.adapter {
       Some(a) => a
-      None => raise @adaptershim.ShimError("suite \{go_dquote(name)} has no adapter")
+      None =>
+        raise @adaptershim.ShimError("suite \{go_dquote(name)} has no adapter")
     }
     let workdir = resolve_dir(root, suite.workdir, None)
     @stdio.stderr.write("pkspec: adapter suite \{suite.name} (\{adapter.id})\n")
@@ -304,7 +306,7 @@ async fn discover_cases(
   suite : AdapterSuiteDef,
   adapter : AdapterDef,
   workdir : String,
-) -> Array[@adaptershim.ShimCase] raise {
+) -> Array[@adaptershim.ShimCase] {
   match adapter.discover_command {
     None => []
     Some(cmd) => {
@@ -389,7 +391,7 @@ async fn run_suite(
   adapter : AdapterDef,
   workdir : String,
   cases : Array[@adaptershim.ShimCase],
-) -> Array[ParsedEvent] raise {
+) -> Array[ParsedEvent] {
   let cmd = match adapter.run_command {
     Some(c) => c
     None => raise @adaptershim.ShimError("adapter has no run command")
@@ -402,8 +404,10 @@ async fn run_suite(
   let env_var = manifest_env_var(adapter)
   let extra : Map[String, String] = {}
   extra[env_var] = manifest_path
-  let run_res = try? run_command(cmd, workdir, suite.env, extra)
-  ignore(try? @xfs.rmdir(tmpdir, recursive=true))
+  let run_res = Ok(run_command(cmd, workdir, suite.env, extra)) catch {
+    error => Err(error)
+  }
+  ignore(Ok(@xfs.rmdir(tmpdir, recursive=true)) catch { error => Err(error) })
   let out = match run_res {
     Ok((stdout, stderr)) => {
       // Go copies the run command's stderr through to the parent.
@@ -419,7 +423,9 @@ async fn run_suite(
     None => "pkspec-events-jsonl"
   }
   if kind != "pkspec-events-jsonl" {
-    raise @adaptershim.ShimError("unsupported run output kind \{go_dquote(kind)}")
+    raise @adaptershim.ShimError(
+      "unsupported run output kind \{go_dquote(kind)}",
+    )
   }
   parse_events(out)
 }
@@ -465,7 +471,7 @@ fn parse_events(body : String) -> Array[ParsedEvent] raise {
 async fn collect_reports(
   suite : AdapterSuiteDef,
   workdir : String,
-) -> Array[CoverageReport] raise {
+) -> Array[CoverageReport] {
   let reports : Array[CoverageReport] = []
   for c in suite.collectors {
     let cmd = match c.command {

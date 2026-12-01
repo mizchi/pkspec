@@ -9,7 +9,7 @@
 /// even when Notes are present; the operator reviews them.
 pub struct Note {
   path : String
-  line : Int
+  line : Int32
   message : String
 }
 
@@ -34,7 +34,8 @@ pub fn split_keep_eol(s : String) -> Array[String] {
       // Drop a trailing '\r' (ScanLines behaviour).
       let seg = buf.to_string()
       buf.reset()
-      let seg = if seg.length() > 0 && seg.unsafe_charcode_at(seg.length() - 1) == 0x0D {
+      let seg = if seg.length() > 0 &&
+        seg.unsafe_charcode_at(seg.length() - 1) == 0x0D {
         seg.substring(start=0, end=seg.length() - 1)
       } else {
         seg
@@ -105,13 +106,13 @@ pub fn trim_space(s : String) -> String {
 }
 
 ///|
-fn is_space_code(c : Int) -> Bool {
+fn is_space_code(c : Int32) -> Bool {
   c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D || c == 0x0B || c == 0x0C
 }
 
 ///|
 /// Count occurrences of `ch` in `s` (strings.Count).
-pub fn count_char(s : String, ch : Char) -> Int {
+pub fn count_char(s : String, ch : Char) -> Int32 {
   let code = ch.to_int()
   let mut n = 0
   for c in s {
@@ -124,7 +125,7 @@ pub fn count_char(s : String, ch : Char) -> Int {
 
 ///|
 /// Count occurrences of the substring `sub` in `s` (strings.Count, sub len>1).
-pub fn count_substr(s : String, sub : String) -> Int {
+pub fn count_substr(s : String, sub : String) -> Int32 {
   if sub.length() == 0 {
     return 0
   }
@@ -142,7 +143,7 @@ pub fn count_substr(s : String, sub : String) -> Int {
 }
 
 ///|
-fn substr_at(s : String, at : Int, sub : String) -> Bool {
+fn substr_at(s : String, at : Int32, sub : String) -> Bool {
   if at + sub.length() > s.length() {
     return false
   }
@@ -237,7 +238,7 @@ pub fn quote_go(s : String) -> String {
 }
 
 ///|
-fn hex_digit(n : Int) -> Char {
+fn hex_digit(n : Int32) -> Char {
   if n < 10 {
     Char::from_int('0'.to_int() + n)
   } else {

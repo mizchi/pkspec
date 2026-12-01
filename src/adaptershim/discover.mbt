@@ -21,7 +21,7 @@ priv struct DiscoverOptions {
 }
 
 ///|
-async fn run_discover(kind : String, args : ArrayView[String]) -> Unit raise {
+async fn run_discover(kind : String, args : ArrayView[String]) -> Unit {
   let opts = parse_discover_flags(args)
   let cases = match kind {
     KindVitest =>
@@ -131,7 +131,7 @@ async fn discover_js(
   inputs : Array[String],
   excludes : Array[String],
   name_pattern : String,
-) -> Array[ShimCase] raise {
+) -> Array[ShimCase] {
   let files = collect_files(inputs, is_js_like_test_file)
   let filtered = filter_excluded(files, excludes)
   let re = compile_optional(name_pattern)
@@ -215,7 +215,7 @@ async fn discover_go(
   go_bin : String,
   packages : Array[String],
   run_pattern : String,
-) -> Array[ShimCase] raise {
+) -> Array[ShimCase] {
   let pattern = default_string(run_pattern, ".")
   let bin = default_string(go_bin, "go")
   let expanded = expand_go_packages(bin, packages)
@@ -230,7 +230,13 @@ async fn discover_go(
     )
     if exit != 0 {
       let message = trim(stdout + "\n" + stderr)
-      raise ShimError(if message == "" { "go test -list failed" } else { message })
+      raise ShimError(
+        if message == "" {
+          "go test -list failed"
+        } else {
+          message
+        },
+      )
     }
     for line in split_lines(stdout) {
       let name = trim(line)
@@ -265,7 +271,7 @@ async fn discover_go(
 async fn expand_go_packages(
   go_bin : String,
   packages : Array[String],
-) -> Array[String] raise {
+) -> Array[String] {
   let expanded : Array[String] = []
   let seen : Map[String, Bool] = {}
   for pkg in packages {
@@ -294,13 +300,17 @@ async fn expand_go_packages(
     // expandGoPackages relativises against os.Getwd(), which on the CI/runner
     // already agrees with go list).
     let cwd_raw = @env.current_dir() |> dir_or_dot
-    let cwd = (try? @xfs.realpath(cwd_raw)).unwrap_or(cwd_raw)
+    let cwd = (Ok(@xfs.realpath(cwd_raw)) catch { error => Err(error) }).unwrap_or(
+      cwd_raw,
+    )
     for line in split_lines(stdout) {
       let d = trim(line)
       if d == "" {
         continue
       }
-      let d_canon = (try? @xfs.realpath(d)).unwrap_or(d)
+      let d_canon = (Ok(@xfs.realpath(d)) catch { error => Err(error) }).unwrap_or(
+        d,
+      )
       let resolved = rel_to_cwd(cwd, d_canon)
       if not(seen.contains(resolved)) {
         expanded.push(resolved)
@@ -318,7 +328,7 @@ async fn expand_go_packages(
 async fn discover_moon(
   packages : Array[String],
   targets : Array[String],
-) -> Array[ShimCase] raise {
+) -> Array[ShimCase] {
   let files = collect_files(packages, is_moon_test_file)
   let test_re = moon_test_re()
   let cases : Array[ShimCase] = []

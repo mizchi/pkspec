@@ -38,13 +38,15 @@ fn parse_migrate_args(args : ArrayView[String]) -> MigrateArgs raise {
         }
       _ =>
         if a.has_prefix("--") {
-          raise SpecCliError("flag provided but not defined: -\{strip_dashes(name)}")
+          raise SpecCliError(
+            "flag provided but not defined: -\{strip_dashes(name)}",
+          )
         } else {
           paths.push(a)
         }
     }
   }
-  MigrateArgs::{ dry_run, check, paths }
+  MigrateArgs::{ dry_run, check, paths, }
 }
 
 ///|
@@ -52,8 +54,8 @@ fn parse_migrate_args(args : ArrayView[String]) -> MigrateArgs raise {
 /// the `N file(s) scanned, M changed` summary on stderr. Exit 1 on `--check`
 /// when any file would change, or on an I/O error (matching Go's run() -> error
 /// -> exit 1 path).
-async fn run_migrate_cmd(rest : ArrayView[String]) -> Int {
-  let ma = match (try? parse_migrate_args(rest)) {
+async fn run_migrate_cmd(rest : ArrayView[String]) -> Int32 {
+  let ma = match (Ok(parse_migrate_args(rest)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -64,8 +66,8 @@ async fn run_migrate_cmd(rest : ArrayView[String]) -> Int {
     eprintln_pkspec("migrate: at least one path is required")
     return 1
   }
-  let counts = MigrateCounts::{ migrated: 0, changed: 0 }
-  let res = try? migrate_walk_all(ma, counts)
+  let counts = MigrateCounts::{ migrated: 0, changed: 0, }
+  let res = Ok(migrate_walk_all(ma, counts)) catch { error => Err(error) }
   match res {
     Ok(_) => ()
     Err(e) => {
@@ -85,12 +87,12 @@ async fn run_migrate_cmd(rest : ArrayView[String]) -> Int {
 
 ///|
 priv struct MigrateCounts {
-  mut migrated : Int
-  mut changed : Int
+  mut migrated : Int32
+  mut changed : Int32
 }
 
 ///|
-async fn migrate_walk_all(ma : MigrateArgs, counts : MigrateCounts) -> Unit raise {
+async fn migrate_walk_all(ma : MigrateArgs, counts : MigrateCounts) -> Unit {
   for p in ma.paths {
     if not(@xfs.exists(p)) {
       // Mirror Go's `fmt.Errorf("stat %s: %w", p, err)` where the wrapped
@@ -127,7 +129,7 @@ async fn migrate_walk_all(ma : MigrateArgs, counts : MigrateCounts) -> Unit rais
 ///|
 /// Recursively collect every `.pkl` regular file under `dir` (Go's
 /// filepath.Walk + `filepath.Ext(path) == ".pkl"` filter).
-async fn migrate_collect_pkl(dir : String, out : Array[String]) -> Unit raise {
+async fn migrate_collect_pkl(dir : String, out : Array[String]) -> Unit {
   let entries = @xfs.readdir(dir, include_hidden=true)
   for name in entries {
     let full = dir + "/" + name
@@ -159,7 +161,7 @@ fn has_pkl_ext(name : String) -> Bool {
 /// Migrate a single file. Returns whether the transformed body differs from the
 /// on-disk body. Mirrors Go's migrateFile: dry-run streams to stdout, --check
 /// only reports, default atomically rewrites changed files. Notes go to stderr.
-async fn migrate_one_file(path : String, ma : MigrateArgs) -> Bool raise {
+async fn migrate_one_file(path : String, ma : MigrateArgs) -> Bool {
   let body = bytes_to_string(@xfs.read_file(path).binary())
   let (migrated, notes) = @migrate.migrate_v01_to_v02(body, path)
   for n in notes {

@@ -36,15 +36,19 @@ pub async fn run_hook(
   }
   let env = merge_env([defaults.env, h.env, state])
   let dir = resolve_dir(workdir, h.workdir)
-  let start = @async.now()
-  let spawn = try? @process.collect_output(
-    shell,
-    ["-c", h.cmd],
-    extra_env=env,
-    inherit_env=false,
-    cwd=dir,
-  )
-  sr.duration_ms = @async.now() - start
+  let start = @bench.monotonic_clock_start()
+  let spawn = Ok(
+    @process.collect_output(
+      shell,
+      ["-c", h.cmd],
+      extra_env=env,
+      inherit_env=false,
+      cwd=dir,
+    ),
+  ) catch {
+    error => Err(error)
+  }
+  sr.duration_ms = elapsed_ms(start)
   match spawn {
     Err(e) => {
       sr.outcome = Errored
@@ -77,7 +81,10 @@ pub fn capture_hook_stdout(
   state : Map[String, String],
 ) -> Unit {
   match h.capture_stdout {
-    Some(name) => if name != "" { state[name] = trim_trailing_newline(sr.stdout) }
+    Some(name) =>
+      if name != "" {
+        state[name] = trim_trailing_newline(sr.stdout)
+      }
     None => ()
   }
 }

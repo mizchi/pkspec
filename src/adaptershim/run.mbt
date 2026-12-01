@@ -29,7 +29,7 @@ priv struct RunOptions {
 }
 
 ///|
-async fn run_manifest(kind : String, args : ArrayView[String]) -> Unit raise {
+async fn run_manifest(kind : String, args : ArrayView[String]) -> Unit {
   let opts = parse_run_flags(args)
   let mut manifest_path = opts.manifest_path
   if manifest_path == "" {
@@ -57,7 +57,9 @@ async fn run_manifest(kind : String, args : ArrayView[String]) -> Unit raise {
     // duration in ms directly (whole-ms resolution; durationMs is a volatile
     // field, normalised / excluded from byte gates).
     let dur = (@async.now() - started).to_double()
-    b.write_string(encode_event("caseFinish", tc.id, outcome, Some(dur), message))
+    b.write_string(
+      encode_event("caseFinish", tc.id, outcome, Some(dur), message),
+    )
   }
   @stdio.stdout.write(b.to_string())
 }
@@ -115,7 +117,9 @@ async fn execute_case(
   // npx) forks a build-cache or daemon helper that inherits and holds a piped
   // stdout open; capturing via files lets us wait on process exit (see
   // run_capture).
-  let spawn = try? run_capture(argv[0], argv[1:], inherit_env=true)
+  let spawn = Ok(run_capture(argv[0], argv[1:], inherit_env=true)) catch {
+    error => Err(error)
+  }
   match spawn {
     Err(e) =>
       // Go's cmd.Run() error path: the message is the captured output, or the
@@ -140,7 +144,11 @@ async fn execute_case(
 
 ///|
 /// Build the kind's native runner argv (Go `nativeCommand`).
-fn native_command(kind : String, opts : RunOptions, tc : ShimCase) -> Array[String] {
+fn native_command(
+  kind : String,
+  opts : RunOptions,
+  tc : ShimCase,
+) -> Array[String] {
   let name = case_name(tc)
   let source = case_source(tc)
   match kind {
@@ -251,10 +259,7 @@ fn case_name(tc : ShimCase) -> String {
     None => ()
   }
   match last_index(tc.id, "::") {
-    Some(i) =>
-      if i + 2 < tc.id.length() {
-        return tc.id.substring(start=i + 2)
-      }
+    Some(i) => if i + 2 < tc.id.length() { return tc.id.substring(start=i + 2) }
     None => ()
   }
   tc.id
@@ -393,7 +398,7 @@ fn case_from_json(j : Json) -> ShimCase raise {
 ///|
 /// `coverage` subcommand (Go `runCoverage`): only go-test + `--coverprofile`
 /// produces a `statements` metric; everything else emits `{"metrics":[]}`.
-async fn run_coverage(kind : String, args : ArrayView[String]) -> Unit raise {
+async fn run_coverage(kind : String, args : ArrayView[String]) -> Unit {
   let mut coverprofile = ""
   let mut i = 0
   while i < args.length() {
@@ -426,7 +431,7 @@ async fn run_coverage(kind : String, args : ArrayView[String]) -> Unit raise {
 /// Parse a Go cover profile (Go `parseGoCoverProfile`): each non-header line's
 /// third field is the hit count; `covered` counts non-zero hits, `total` counts
 /// all blocks.
-fn parse_go_cover_profile(path : String) -> (Int, Int) raise {
+fn parse_go_cover_profile(path : String) -> (Int32, Int32) raise {
   let text = read_text(path)
   let mut covered = 0
   let mut total = 0

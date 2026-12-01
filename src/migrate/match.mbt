@@ -10,12 +10,12 @@
 ///|
 priv struct Cursor {
   s : String
-  mut i : Int
+  mut i : Int32
 }
 
 ///|
 fn Cursor::new(s : String) -> Cursor {
-  { s, i: 0 }
+  { s, i: 0, }
 }
 
 ///|
@@ -24,7 +24,7 @@ fn Cursor::eof(self : Cursor) -> Bool {
 }
 
 ///|
-fn Cursor::peek(self : Cursor) -> Int {
+fn Cursor::peek(self : Cursor) -> Int32 {
   if self.i < self.s.length() {
     self.s.unsafe_charcode_at(self.i)
   } else {
@@ -33,7 +33,7 @@ fn Cursor::peek(self : Cursor) -> Int {
 }
 
 ///|
-fn is_ws(c : Int) -> Bool {
+fn is_ws(c : Int32) -> Bool {
   // Go's \s in RE2 default: [ \t\n\f\r\v]. Lines here are stripped of EOL, so
   // matching the full set is safe.
   c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0C || c == 0x0D || c == 0x0B
@@ -221,9 +221,8 @@ fn enum_one_of(c : Cursor, alts : Array[String]) -> String? {
 pub fn match_audience_note(line : String) -> (String, String, String)? {
   let c = Cursor::new(line)
   let indent = c.take_ws()
-  let field = match enum_one_of(c, [
-    "userDescription", "pmNotes", "operatorNotes", "apiNotes",
-  ]) {
+  let field = match
+    enum_one_of(c, ["userDescription", "pmNotes", "operatorNotes", "apiNotes"]) {
     Some(f) => f
     None => return None
   }
@@ -382,9 +381,10 @@ pub fn match_progress_empty(line : String) -> Bool {
 pub fn match_inline_scalar(line : String) -> (String, String, String)? {
   let c = Cursor::new(line)
   let indent = c.take_ws()
-  let field = match enum_one_of(c, [
-    "inlineStdout", "inlineStderr", "inlineHttpBody", "inlineConsoleLog",
-  ]) {
+  let field = match
+    enum_one_of(c, [
+      "inlineStdout", "inlineStderr", "inlineHttpBody", "inlineConsoleLog",
+    ]) {
     Some(f) => f
     None => return None
   }
@@ -492,9 +492,9 @@ let shell_expect_fields : Array[String] = [
   // its anchoring + the trailing `\s*(=|\{)` makes prefixes unambiguous; to be
   // safe we list the longer Contains/Matches/JsonPath variants before the bare
   // expectStdout / expectStderr).
-  "expectStdoutContains", "expectStderrContains", "expectStdoutMatches",
-  "expectStderrMatches", "expectStdoutJsonPath", "expectStderrJsonPath",
-  "expectExitCode", "expectStdout", "expectStderr",
+  "expectStdoutContains", "expectStderrContains", "expectStdoutMatches", "expectStderrMatches",
+  "expectStdoutJsonPath", "expectStderrJsonPath", "expectExitCode", "expectStdout",
+  "expectStderr",
 ]
 
 ///|
@@ -917,7 +917,7 @@ pub fn match_new_block_open(trimmed : String) -> Bool {
 }
 
 ///|
-fn is_word_char(c : Int) -> Bool {
+fn is_word_char(c : Int32) -> Bool {
   (c >= 0x41 && c <= 0x5A) ||
   (c >= 0x61 && c <= 0x7A) ||
   (c >= 0x30 && c <= 0x39) ||

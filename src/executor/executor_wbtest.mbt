@@ -40,8 +40,7 @@ async test "run_cmd: inline stdout match passes" {
 
 ///|
 async test "run_cmd: jsonpath + regex + contains all pass" {
-  let body =
-    "{\"cmd\":\"printf '{\\\"tasks\\\":[{\\\"name\\\":\\\"check\\\"}],\\\"ok\\\":true}'\"," +
+  let body = "{\"cmd\":\"printf '{\\\"tasks\\\":[{\\\"name\\\":\\\"check\\\"}],\\\"ok\\\":true}'\"," +
     "\"expectStdoutContains\":[\"\\\"tasks\\\"\"]," +
     "\"expectStdoutMatches\":[\"\\\"name\\\"\"]," +
     "\"expectStdoutJsonPath\":{\"tasks.0.name\":\"check\",\"ok\":true}}"
@@ -61,8 +60,7 @@ fn one_test_full(test_json : String) -> @model.Test raise {
 
 ///|
 async test "run_steps: captureStdout propagates to a downstream step" {
-  let body =
-    "{\"steps\":[" +
+  let body = "{\"steps\":[" +
     "{\"name\":\"gen\",\"kind\":\"shell\",\"cmd\":\"echo evt-42\",\"captureStdout\":\"ID\"}," +
     "{\"name\":\"use\",\"kind\":\"shell\",\"cmd\":\"echo got $ID\",\"expectStdoutContains\":[\"got evt-42\"]}" +
     "]}"
@@ -77,8 +75,7 @@ async test "run_steps: captureStdout propagates to a downstream step" {
 
 ///|
 async test "run_steps: failure skips later steps unless `always`" {
-  let body =
-    "{\"steps\":[" +
+  let body = "{\"steps\":[" +
     "{\"name\":\"boom\",\"kind\":\"shell\",\"cmd\":\"false\",\"expectExitCode\":0}," +
     "{\"name\":\"skipped_one\",\"kind\":\"shell\",\"cmd\":\"echo nope\"}," +
     "{\"name\":\"always_one\",\"kind\":\"shell\",\"cmd\":\"echo yes\",\"always\":true}" +
@@ -95,8 +92,7 @@ async test "run_steps: failure skips later steps unless `always`" {
 
 ///|
 async test "run_parallel: siblings do not share captures; outcome aggregates" {
-  let body =
-    "{\"parallelSteps\":[" +
+  let body = "{\"parallelSteps\":[" +
     "{\"name\":\"p1\",\"kind\":\"shell\",\"cmd\":\"echo a\"}," +
     "{\"name\":\"p2\",\"kind\":\"shell\",\"cmd\":\"echo b\"}" +
     "]}"
@@ -113,8 +109,7 @@ async test "run_parallel: siblings do not share captures; outcome aggregates" {
 ///|
 async test "run_steps: regex with leading (?m) inline flag compiles + matches" {
   // Go embeds `(?m)` inline; the executor translates it to the flags arg.
-  let body =
-    "{\"steps\":[" +
+  let body = "{\"steps\":[" +
     "{\"name\":\"edge\",\"kind\":\"shell\",\"cmd\":\"printf 'x\\\\nspec --> check\\\\n'\"," +
     "\"expectStdoutMatches\":[\"(?m)^spec --> check$\"]}" +
     "]}"
@@ -143,8 +138,7 @@ async test "run_step: playwright script-not-found errors gracefully" {
   // A playwright step pointing at a non-existent script errors with Go's exact
   // "playwright script not found: <abs>" wording (the hermetic part of the
   // playwright path — no node / browser needed to reach it).
-  let body =
-    "{\"steps\":[{\"name\":\"q\",\"kind\":\"playwright\"," +
+  let body = "{\"steps\":[{\"name\":\"q\",\"kind\":\"playwright\"," +
     "\"playwright\":{\"script\":\"does-not-exist.mjs\",\"browser\":\"chromium\"}}]}"
   let t = one_test_full(body)
   let res = Result::synthetic("t", Passed, [], [])
@@ -162,7 +156,9 @@ async test "run_step: playwright-test no spec errors gracefully" {
   run_steps(res, t, Defaults::new(), ".", Map::new())
   assert_eq(res.outcome, Failed)
   assert_eq(res.steps[0].outcome, Errored)
-  assert_true(res.steps[0].reasons[0].contains("playwright-test step has no spec"))
+  assert_true(
+    res.steps[0].reasons[0].contains("playwright-test step has no spec"),
+  )
 }
 
 // ── P3c ──────────────────────────────────────────────────────────────
@@ -185,8 +181,7 @@ async test "run_one: retry passes 2nd attempt -> Flaky with attempt accounting" 
   // A counter-file cmd (fail 1st, pass 2nd) in an isolated temp dir, with
   // retries=1 + flakyAcceptable => deterministically Flaky, 1/2 attempts.
   let dir = @xfs.tmpdir(prefix="pkspec-wb-retry-")
-  let body =
-    "{\"retries\":1,\"flakyAcceptable\":true," +
+  let body = "{\"retries\":1,\"flakyAcceptable\":true," +
     "\"cmd\":\"n=$(cat .c 2>/dev/null || echo 0); echo $((n+1)) > .c; test \\\"$n\\\" -ge 1\"}"
   let t = one_test_full(body)
   let res = run_one("t", t, Defaults::new(), dir, Map::new(), [])
@@ -200,8 +195,7 @@ async test "run_step eventually: converges to pass within the budget" {
   // An eventually step polling a counter to pass on the 2nd attempt; the
   // passing attempt is returned unchanged (no `eventually:` reason).
   let dir = @xfs.tmpdir(prefix="pkspec-wb-evt-")
-  let body =
-    "{\"steps\":[{\"name\":\"poll\",\"kind\":\"shell\"," +
+  let body = "{\"steps\":[{\"name\":\"poll\",\"kind\":\"shell\"," +
     "\"cmd\":\"n=$(cat .p 2>/dev/null || echo 0); n=$((n+1)); echo $n > .p; test \\\"$n\\\" -ge 2\"," +
     "\"eventually\":{\"intervalMs\":20,\"timeoutSec\":5}}]}"
   let t = one_test_full(body)
@@ -216,8 +210,7 @@ async test "run_step eventually: converges to pass within the budget" {
 
 ///|
 async test "run_sql: :memory: WITH-seed SELECT, rowcount + jsonpath pass" {
-  let body =
-    "{\"steps\":[{\"name\":\"q\",\"kind\":\"sql\",\"sql\":{" +
+  let body = "{\"steps\":[{\"name\":\"q\",\"kind\":\"sql\",\"sql\":{" +
     "\"dsn\":\"sqlite::memory:\"," +
     "\"query\":\"WITH seed(id, email) AS (VALUES (1, 'alice@x.test'), (2, 'bob@x.test')) SELECT * FROM seed ORDER BY id\"," +
     "\"args\":[],\"expectRowCount\":2," +
@@ -232,8 +225,7 @@ async test "run_sql: :memory: WITH-seed SELECT, rowcount + jsonpath pass" {
 
 ///|
 async test "run_sql: rowcount mismatch fails with Go's wording" {
-  let body =
-    "{\"steps\":[{\"name\":\"q\",\"kind\":\"sql\",\"sql\":{" +
+  let body = "{\"steps\":[{\"name\":\"q\",\"kind\":\"sql\",\"sql\":{" +
     "\"dsn\":\"sqlite::memory:\"," +
     "\"query\":\"SELECT 1 AS a UNION ALL SELECT 2\"," +
     "\"args\":[],\"expectRowCount\":3,\"expectRowsJsonPath\":{}}}]}"
@@ -247,8 +239,7 @@ async test "run_sql: rowcount mismatch fails with Go's wording" {
 ///|
 async test "run_sql: DML on file db reports changes() as rowcount" {
   let dir = @xfs.tmpdir(prefix="pkspec-wb-sql-")
-  let body =
-    "{\"steps\":[" +
+  let body = "{\"steps\":[" +
     "{\"name\":\"create\",\"kind\":\"sql\",\"sql\":{\"dsn\":\"sqlite:w.db\"," +
     "\"query\":\"CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)\",\"args\":[],\"expectRowsJsonPath\":{}}}," +
     "{\"name\":\"ins\",\"kind\":\"sql\",\"sql\":{\"dsn\":\"sqlite:w.db\"," +
@@ -267,8 +258,7 @@ async test "run_sql: DML on file db reports changes() as rowcount" {
 ///|
 async test "run_sql: parameterised ? args bind as literals (injection-safe)" {
   let dir = @xfs.tmpdir(prefix="pkspec-wb-sqlp-")
-  let body =
-    "{\"steps\":[" +
+  let body = "{\"steps\":[" +
     "{\"name\":\"setup\",\"kind\":\"sql\",\"sql\":{\"dsn\":\"sqlite:w.db\"," +
     "\"query\":\"CREATE TABLE u (email TEXT)\",\"args\":[],\"expectRowsJsonPath\":{}}}," +
     "{\"name\":\"ins\",\"kind\":\"sql\",\"sql\":{\"dsn\":\"sqlite:w.db\"," +
@@ -315,7 +305,12 @@ async test "run_cmd snapshot: match passes; missing writes initial + fails" {
 ///|
 test "build_suite + marshal_suite: pass + fail XML shape" {
   let pass = Result::synthetic("a_passes", Passed, [], [])
-  let fail = Result::synthetic("b_fails", Failed, ["expected exit code 0, got 1"], [])
+  let fail = Result::synthetic(
+    "b_fails",
+    Failed,
+    ["expected exit code 0, got 1"],
+    [],
+  )
   let tally = Tally::new()
   tally.record(Passed)
   tally.record(Failed)
@@ -323,7 +318,9 @@ test "build_suite + marshal_suite: pass + fail XML shape" {
   let xml = marshal_suite(suite)
   // Header + suite counts + the failure element + escaped chardata newline.
   assert_true(xml.contains("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"))
-  assert_true(xml.contains("<testsuite name=\"Test\" tests=\"2\" failures=\"1\">"))
+  assert_true(
+    xml.contains("<testsuite name=\"Test\" tests=\"2\" failures=\"1\">"),
+  )
   assert_true(
     xml.contains(
       "<failure message=\"expected exit code 0, got 1\">expected exit code 0, got 1&#xA;</failure>",
@@ -348,7 +345,9 @@ test "replace_inline_snapshot_field: single-line value" {
     #|    }
     #|  }
     #|}
-  let out = replace_inline_snapshot_field(src, "echo_pong", "inlineStdout", "pong\n")
+  let out = replace_inline_snapshot_field(
+    src, "echo_pong", "inlineStdout", "pong\n",
+  )
   let want =
     #|tests {
     #|  new {
@@ -383,7 +382,11 @@ test "replace_inline_snapshot_field: multi-line -> triple-quoted" {
   // = field indent `      ` + 2), the trailing newline yields a blank line, and
   // the closing `"""`. Matches the Go oracle's encodeTripleQuoted output.
   assert_true(out.contains("value = \"\"\"\n"))
-  assert_true(out.contains("\n        a\n        b\n        c\n        d\n        e\n        \n        \"\"\""))
+  assert_true(
+    out.contains(
+      "\n        a\n        b\n        c\n        d\n        e\n        \n        \"\"\"",
+    ),
+  )
   assert_true(out.contains("inlineStdout = new InlineSnapshot {\n"))
 }
 

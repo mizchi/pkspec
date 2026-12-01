@@ -8,10 +8,15 @@
 async fn main {
   let argv = @sys.get_cli_args()
   // argv[0] is the program name; the shim subcommand starts at argv[1].
-  let code = match (try? @adaptershim.run(@adaptershim.KindNodeTest, argv[1:])) {
+  let code = match
+    (Ok(@adaptershim.run(@adaptershim.KindNodeTest, argv[1:])) catch {
+      error => Err(error)
+    }) {
     Ok(code) => code
     Err(e) => {
-      let _ = (try? @stdio.stderr.write(e.to_string() + "\n"))
+      let _ = Ok(@stdio.stderr.write(e.to_string() + "\n")) catch {
+        error => Err(error)
+      }
       1
     }
   }

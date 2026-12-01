@@ -8,10 +8,12 @@
 /// `mizchi/pkspec/src/model.ModelError.ModelError` repr), so a malformed-
 /// shape failure routed through `err_message` -> `e.to_string()` prints a clean
 /// `pkspec: <message>` instead of leaking the type path.
-pub suberror ModelError { ModelError(String) }
+pub suberror ModelError {
+  ModelError(String)
+}
 
 ///|
-impl Show for ModelError with output(self, logger) {
+impl Show for ModelError with fn output(self, logger) {
   let ModelError(msg) = self
   logger.write_string(msg)
 }
@@ -57,8 +59,8 @@ pub fn plan_from_json(j : Json, source_path : String) -> Plan raise {
 fn parse_defaults(j : Json?) -> Defaults {
   match j {
     Some(Object(d)) =>
-      Defaults::{ shell: str_val(d.get("shell")), env: str_map(d.get("env")) }
-    _ => Defaults::{ shell: "", env: Map::new() }
+      Defaults::{ shell: str_val(d.get("shell")), env: str_map(d.get("env")), }
+    _ => Defaults::{ shell: "", env: Map::new(), }
   }
 }
 
@@ -140,8 +142,12 @@ fn parse_tests(j : Json?) -> Map[String, Test] {
               expect_stderr: opt_str(t.get("expectStderr")),
               inline_stdout: opt_str(t.get("inlineStdout")),
               inline_stderr: opt_str(t.get("inlineStderr")),
-              expect_stdout_snapshot: parse_snapshot(t.get("expectStdoutSnapshot")),
-              expect_stderr_snapshot: parse_snapshot(t.get("expectStderrSnapshot")),
+              expect_stdout_snapshot: parse_snapshot(
+                t.get("expectStdoutSnapshot"),
+              ),
+              expect_stderr_snapshot: parse_snapshot(
+                t.get("expectStderrSnapshot"),
+              ),
               expect_stdout_contains: arr_str(t.get("expectStdoutContains")),
               expect_stderr_contains: arr_str(t.get("expectStderrContains")),
               expect_stdout_matches: arr_str(t.get("expectStdoutMatches")),
@@ -443,7 +449,7 @@ fn parse_reference_test(j : Json?) -> ReferenceTest? {
 
 ///|
 /// Number of elements in a JSON array value (Go `len(slice)`); 0 when missing.
-fn arr_len(j : Json?) -> Int {
+fn arr_len(j : Json?) -> Int32 {
   match j {
     Some(Array(a)) => a.length()
     _ => 0
@@ -607,7 +613,7 @@ fn bool_val(j : Json?) -> Bool {
 }
 
 ///|
-fn int_val(j : Json?) -> Int {
+fn int_val(j : Json?) -> Int32 {
   match j {
     Some(Number(x, ..)) => x.to_int()
     _ => 0
@@ -630,7 +636,7 @@ fn int64_val(j : Json?) -> Int64 {
 
 ///|
 /// Optional int (Go `*int`): present number => Some, missing / null => None.
-fn opt_int(j : Json?) -> Int? {
+fn opt_int(j : Json?) -> Int32? {
   match j {
     Some(Number(x, ..)) => Some(x.to_int())
     _ => None
@@ -639,8 +645,8 @@ fn opt_int(j : Json?) -> Int? {
 
 ///|
 /// Decode a JSON array of numbers into an `Array[Int]` (Go `[]int`).
-fn arr_int(j : Json?) -> Array[Int] {
-  let out : Array[Int] = []
+fn arr_int(j : Json?) -> Array[Int32] {
+  let out : Array[Int32] = []
   match j {
     Some(Array(a)) =>
       for e in a {

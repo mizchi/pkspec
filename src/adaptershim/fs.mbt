@@ -11,7 +11,7 @@
 async fn collect_files(
   inputs : Array[String],
   accept : (String) -> Bool,
-) -> Array[String] raise {
+) -> Array[String] {
   let seen : Map[String, Bool] = {}
   let files : Array[String] = []
   for input in inputs {
@@ -35,14 +35,14 @@ async fn collect_files(
 async fn expand_input(
   input : String,
   accept : (String) -> Bool,
-) -> Array[String] raise {
+) -> Array[String] {
   if has_meta(input) {
     return expand_glob(input, accept)
   }
   if not(@fs.path_exists(input)) {
     return []
   }
-  if (try? @fs.is_dir(input)).unwrap_or(false) {
+  if (Ok(@fs.is_dir(input)) catch { error => Err(error) }).unwrap_or(false) {
     return walk_accepted(input, accept)
   }
   if accept(input) {
@@ -57,7 +57,7 @@ async fn expand_input(
 async fn walk_accepted(
   root : String,
   accept : (String) -> Bool,
-) -> Array[String] raise {
+) -> Array[String] {
   let out : Array[String] = []
   walk_dir(root, accept, out, None)
   out
@@ -69,7 +69,7 @@ async fn walk_accepted(
 async fn expand_glob(
   pattern : String,
   accept : (String) -> Bool,
-) -> Array[String] raise {
+) -> Array[String] {
   let mut root = glob_root(pattern)
   if root == "" {
     root = "."
@@ -90,14 +90,17 @@ async fn walk_dir(
   accept : (String) -> Bool,
   out : Array[String],
   pattern : String?,
-) -> Unit raise {
-  let entries = (try? @fs.read_dir(dir)).unwrap_or([])
+) -> Unit {
+  let entries = (Ok(@fs.read_dir(dir)) catch { error => Err(error) }).unwrap_or([],
+  )
   for name in entries {
     if name == "." || name == ".." {
       continue
     }
     let full = join_path(dir, name)
-    let is_dir = (try? @fs.is_dir(full)).unwrap_or(false)
+    let is_dir = (Ok(@fs.is_dir(full)) catch { error => Err(error) }).unwrap_or(
+      false,
+    )
     if is_dir {
       if should_skip_dir(name) {
         continue
@@ -165,8 +168,13 @@ fn is_moon_test_file(path : String) -> Bool {
 ///|
 fn should_skip_dir(name : String) -> Bool {
   match name {
-    ".git" | "node_modules" | "vendor" | "dist" | "build" | ".next" | "coverage" =>
-      true
+    ".git"
+    | "node_modules"
+    | "vendor"
+    | "dist"
+    | "build"
+    | ".next"
+    | "coverage" => true
     _ => false
   }
 }

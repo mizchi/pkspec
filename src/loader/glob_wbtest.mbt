@@ -83,13 +83,13 @@ async test "embedded loader resolves glob imports keyed by glob-relative path" {
 
 ///|
 /// Index of the first occurrence of `needle` in `hay`, or -1 if absent.
-fn substr_index(hay : String, needle : String) -> Int {
+fn substr_index(hay : String, needle : String) -> Int32 {
   let hl = hay.length()
   let nl = needle.length()
   if nl == 0 {
     return 0
   }
-  for i in 0..=(hl - nl) {
+  for i in 0..<=(hl - nl) {
     let mut matched = true
     for j in 0..<nl {
       if hay[i + j] != needle[j] {

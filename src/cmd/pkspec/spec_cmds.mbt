@@ -90,7 +90,7 @@ fn collect_impls(plans : Array[@model.Plan]) -> Map[String, Bool] {
 ///|
 /// Round a percentage to the nearest integer using round-half-to-even
 /// (banker's rounding), matching Go's `fmt.Sprintf("%.0f", x)`.
-fn round_half_even(x : Double) -> Int {
+fn round_half_even(x : Double) -> Int32 {
   let f = x.to_int() // truncates toward zero; x >= 0 here
   let frac = x - f.to_double()
   if frac < 0.5 {
@@ -107,7 +107,7 @@ fn round_half_even(x : Double) -> Int {
 ///|
 /// Percent as Go's `%.0f` of `100 * impl / total`. Returns 0 when total == 0.
 /// Used by `coverage` (Go formats the float with `%.0f`, round-half-even).
-fn pct(impl_ : Int, total : Int) -> Int {
+fn pct(impl_ : Int32, total : Int32) -> Int32 {
   if total == 0 {
     return 0
   }
@@ -118,7 +118,7 @@ fn pct(impl_ : Int, total : Int) -> Int {
 /// Percent as Go's `progressPercent`: `int(100 * impl / total)`, which
 /// TRUNCATES toward zero (NOT round-half-even). Used by `goals` /
 /// `milestones`, which diverge from coverage's `%.0f` rounding.
-fn pct_trunc(impl_ : Int, total : Int) -> Int {
+fn pct_trunc(impl_ : Int32, total : Int32) -> Int32 {
   if total == 0 {
     return 0
   }
@@ -127,7 +127,7 @@ fn pct_trunc(impl_ : Int, total : Int) -> Int {
 
 ///|
 /// Left-justify `s` into a field of at least `width` chars (Go `%-Ns`).
-fn pad_right(s : String, width : Int) -> String {
+fn pad_right(s : String, width : Int32) -> String {
   let n = s.length()
   if n >= width {
     return s
@@ -143,7 +143,7 @@ fn pad_right(s : String, width : Int) -> String {
 ///|
 /// Pure byte/codepoint lexicographic compare (Go `sort.Strings` order).
 /// MoonBit's default String compare is length-first; this matches Go.
-fn lex_cmp(a : String, b : String) -> Int {
+fn lex_cmp(a : String, b : String) -> Int32 {
   let ca = a.to_array()
   let cb = b.to_array()
   let n = if ca.length() < cb.length() { ca.length() } else { cb.length() }
@@ -174,8 +174,8 @@ fn join(parts : Array[String], sep : String) -> String {
 
 ///|
 priv struct CovBucket {
-  mut total : Int
-  mut implemented : Int
+  mut total : Int32
+  mut implemented : Int32
 }
 
 ///|
@@ -215,7 +215,7 @@ pub fn render_coverage(plans : Array[@model.Plan]) -> String {
     let sev = match by_severity.get(sc.severity) {
       Some(b) => b
       None => {
-        let b = CovBucket::{ total: 0, implemented: 0 }
+        let b = CovBucket::{ total: 0, implemented: 0, }
         by_severity[sc.severity] = b
         b
       }
@@ -227,7 +227,7 @@ pub fn render_coverage(plans : Array[@model.Plan]) -> String {
     let st = match by_status.get(sc.review_status) {
       Some(b) => b
       None => {
-        let b = CovBucket::{ total: 0, implemented: 0 }
+        let b = CovBucket::{ total: 0, implemented: 0, }
         by_status[sc.review_status] = b
         b
       }
@@ -299,7 +299,7 @@ priv struct SpecImpl {
 ///|
 /// Kind rank for ordering implementation refs (Go `implementationKindRank`):
 /// test < code < doc < unknown.
-fn impl_kind_rank(kind : String) -> Int {
+fn impl_kind_rank(kind : String) -> Int32 {
   match kind {
     "test" => 0
     "code" => 1
@@ -413,7 +413,10 @@ fn implementation_index(plans : Array[@model.Plan]) -> Array[SpecImpl] {
       return
     }
     let item = ensure(id)
-    let key = join([id, ref_.kind, ref_.name, ref_.source_path, ref_.target], "\u{0000}")
+    let key = join(
+      [id, ref_.kind, ref_.name, ref_.source_path, ref_.target],
+      "\u{0000}",
+    )
     if seen.get(key) is Some(true) {
       return
     }
@@ -573,7 +576,7 @@ fn go_quote(s : String) -> String {
 priv struct SourceRef {
   spec_id : String
   path : String
-  line : Int
+  line : Int32
 }
 
 ///|
@@ -754,7 +757,7 @@ fn write_source_graph_nodes(
   if sources.length() == 0 {
     return
   }
-  let files : Map[String, Int] = Map::new()
+  let files : Map[String, Int32] = Map::new()
   for r in sources {
     files[r.path] = (match files.get(r.path) {
         Some(n) => n
@@ -780,11 +783,14 @@ fn write_source_graph_nodes(
 /// Emit one darkgreen edge per (file, spec id) pair (Go
 /// `writeSourceGraphEdges`). Keys sorted by (path, id); label carries the
 /// occurrence count when > 1.
-fn write_source_graph_edges(b : StringBuilder, sources : Array[SourceRef]) -> Unit {
+fn write_source_graph_edges(
+  b : StringBuilder,
+  sources : Array[SourceRef],
+) -> Unit {
   if sources.length() == 0 {
     return
   }
-  let counts : Map[String, Int] = Map::new()
+  let counts : Map[String, Int32] = Map::new()
   let keys : Array[(String, String)] = []
   for r in sources {
     let k = r.path + "\u{0000}" + r.spec_id
@@ -900,7 +906,7 @@ fn scan_line_ids(line : String) -> Array[String] {
     while end > id_start + 1 && not(is_id_end(chars[end - 1])) {
       end = end - 1
     }
-    let id = line.substring(start=id_start, end=end)
+    let id = line.substring(start=id_start, end~)
     out.push(id)
     i = end
   }
@@ -978,9 +984,9 @@ fn scan_skip_dirs() -> Array[String] {
 /// `scannableExts`).
 fn scan_ext_ok(path : String) -> Bool {
   let exts = [
-    ".go", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".rs", ".rb",
-    ".java", ".kt", ".swift", ".sh", ".bash", ".zsh", ".md", ".pkl", ".yml",
-    ".yaml", ".toml", ".sql",
+    ".go", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".rs", ".rb", ".java",
+    ".kt", ".swift", ".sh", ".bash", ".zsh", ".md", ".pkl", ".yml", ".yaml", ".toml",
+    ".sql",
   ]
   let lower = path.to_lower()
   for e in exts {
@@ -995,7 +1001,7 @@ fn scan_ext_ok(path : String) -> Bool {
 /// Read one file and emit a SourceRef per marker occurrence (Go `scanFile`).
 async fn scan_file(path : String) -> Array[SourceRef] {
   let out : Array[SourceRef] = []
-  let data = match (try? @xfs.read_file(path)) {
+  let data = match (Ok(@xfs.read_file(path)) catch { error => Err(error) }) {
     Ok(d) => d
     Err(_) => return out
   }
@@ -1003,7 +1009,7 @@ async fn scan_file(path : String) -> Array[SourceRef] {
   let lines = split_scan_lines(text)
   for idx, line in lines {
     for id in scan_line_ids(line) {
-      out.push(SourceRef::{ spec_id: id, path, line: idx + 1 })
+      out.push(SourceRef::{ spec_id: id, path, line: idx + 1, })
     }
   }
   out
@@ -1022,11 +1028,13 @@ fn split_scan_lines(text : String) -> Array[String] {
     if c == '\n' {
       let s = buf.to_string()
       // Strip a trailing CR so CRLF files line up with bufio.Scanner.
-      out.push(if s.has_suffix("\r") {
-        s.substring(start=0, end=s.length() - 1)
-      } else {
-        s
-      })
+      out.push(
+        if s.has_suffix("\r") {
+          s.substring(start=0, end=s.length() - 1)
+        } else {
+          s
+        },
+      )
       buf.reset()
     } else {
       buf.write_char(c)
@@ -1034,11 +1042,13 @@ fn split_scan_lines(text : String) -> Array[String] {
   }
   let last = buf.to_string()
   if last != "" {
-    out.push(if last.has_suffix("\r") {
-      last.substring(start=0, end=last.length() - 1)
-    } else {
-      last
-    })
+    out.push(
+      if last.has_suffix("\r") {
+        last.substring(start=0, end=last.length() - 1)
+      } else {
+        last
+      },
+    )
   }
   out
 }
@@ -1052,7 +1062,7 @@ fn split_scan_lines(text : String) -> Array[String] {
 async fn scan_sources(
   roots : Array[String],
   extra_skip : Array[String],
-) -> Array[SourceRef] raise {
+) -> Array[SourceRef] {
   let skip : Map[String, Bool] = Map::new()
   for d in scan_skip_dirs() {
     skip[d] = true
@@ -1104,7 +1114,7 @@ async fn scan_walk(
   skip : Map[String, Bool],
   seen : Map[String, Bool],
   out : Array[SourceRef],
-) -> Unit raise {
+) -> Unit {
   let entries = @xfs.readdir(dir, include_hidden=true)
   // Sort entries so the walk order is deterministic (Go's filepath.WalkDir
   // visits lexically; the final result is re-sorted by (path, line) anyway,
@@ -1268,7 +1278,7 @@ fn replace_all(s : String, from : String, to : String) -> String {
 /// Go's `s[:n] + "…"` on the rune slices these helpers operate on (Go indexes
 /// bytes, but every call site here operates on ASCII-ish content where rune
 /// and byte length coincide for the truncation boundary used by the oracle).
-fn truncate_runes(s : String, n : Int) -> String {
+fn truncate_runes(s : String, n : Int32) -> String {
   let chars = s.to_array()
   if chars.length() <= n {
     return s
@@ -1290,7 +1300,9 @@ fn step_expectations(s : @model.Step) -> Array[String] {
     None => ()
   }
   if s.expect_status_between.length() == 2 {
-    out.push("status∈[\{s.expect_status_between[0]},\{s.expect_status_between[1]}]")
+    out.push(
+      "status∈[\{s.expect_status_between[0]},\{s.expect_status_between[1]}]",
+    )
   }
   match s.expect_body_equals {
     Some(_) => out.push("body=literal")
@@ -1316,7 +1328,8 @@ fn step_expectations(s : @model.Step) -> Array[String] {
     None => ()
   }
   match s.eventually {
-    Some(e) => out.push("eventually(every \{e.interval_ms}ms ≤ \{e.timeout_sec}s)")
+    Some(e) =>
+      out.push("eventually(every \{e.interval_ms}ms ≤ \{e.timeout_sec}s)")
     None => ()
   }
   out
@@ -1324,7 +1337,7 @@ fn step_expectations(s : @model.Step) -> Array[String] {
 
 ///|
 /// One-line summary of a Step (Go `stepLabel`).
-fn step_label(i : Int, s : @model.Step) -> String {
+fn step_label(i : Int32, s : @model.Step) -> String {
   let mut kind = "shell"
   let mut target = ""
   match s.http {
@@ -1404,7 +1417,9 @@ fn expectations(t : @model.Test) -> Array[String] {
     _ => out.push("body: _not yet implemented_")
   }
   if t.retries > 0 {
-    out.push("retries: \{t.retries} (flakyAcceptable=\{go_bool(t.flaky_acceptable)})")
+    out.push(
+      "retries: \{t.retries} (flakyAcceptable=\{go_bool(t.flaky_acceptable)})",
+    )
   }
   if t.background_count() > 0 {
     out.push("background: \{t.background_count()} process(es)")
@@ -1557,7 +1572,7 @@ fn collect_open_questions(entries : Array[Entry]) -> Array[String] {
 ///|
 /// Count distinct scenarios carrying >=1 open question (Go
 /// `countOpenQuestionScenarios`).
-fn count_open_question_scenarios(entries : Array[Entry]) -> Int {
+fn count_open_question_scenarios(entries : Array[Entry]) -> Int32 {
   let mut n = 0
   for e in entries {
     match e.scenario {
@@ -1572,9 +1587,7 @@ fn count_open_question_scenarios(entries : Array[Entry]) -> Int {
 /// Build the implementation index from entries (Go
 /// `implementationIndexFromEntries`): like `implementation_index` but seeded
 /// from the rendered entry list rather than the raw plans.
-fn implementation_index_from_entries(
-  entries : Array[Entry],
-) -> Array[SpecImpl] {
+fn implementation_index_from_entries(entries : Array[Entry]) -> Array[SpecImpl] {
   let by_id : Map[String, SpecImpl] = Map::new()
   let order : Array[String] = []
   let seen : Map[String, Bool] = Map::new()
@@ -1601,7 +1614,10 @@ fn implementation_index_from_entries(
       return
     }
     let item = ensure(id)
-    let key = join([id, ref_.kind, ref_.name, ref_.source_path, ref_.target], "\u{0000}")
+    let key = join(
+      [id, ref_.kind, ref_.name, ref_.source_path, ref_.target],
+      "\u{0000}",
+    )
     if seen.get(key) is Some(true) {
       return
     }
@@ -1686,7 +1702,7 @@ fn implementation_index_from_entries(
 pub fn spec_entry_count(
   plans : Array[@model.Plan],
   tags : Array[String],
-) -> Int {
+) -> Int32 {
   collect_entries(plans, tags).length()
 }
 
@@ -1769,7 +1785,7 @@ pub fn render_spec(
 ///|
 priv struct NextGoalRef {
   id : String
-  priority : Int
+  priority : Int32
 }
 
 ///|
@@ -1779,14 +1795,14 @@ priv struct NextAction {
   severity : String
   review_status : String
   goals : Array[NextGoalRef]
-  mut top_priority : Int
-  open_questions : Int
+  mut top_priority : Int32
+  open_questions : Int32
 }
 
 ///|
 /// Severity rank for ordering (Go `severityRank`): critical 3, major 2,
 /// minor 1, else 0.
-fn severity_rank(s : String) -> Int {
+fn severity_rank(s : String) -> Int32 {
   match s {
     "critical" => 3
     "major" => 2
@@ -1834,7 +1850,7 @@ pub fn render_next(plans : Array[@model.Plan]) -> String {
         match goals.get(gid) {
           Some(g) =>
             if not(g.deprecated) {
-              n.goals.push(NextGoalRef::{ id: gid, priority: g.priority })
+              n.goals.push(NextGoalRef::{ id: gid, priority: g.priority, })
               if g.priority > n.top_priority {
                 n.top_priority = g.priority
               }
@@ -1975,7 +1991,7 @@ pub fn render_decisions(plans : Array[@model.Plan]) -> String {
 /// keys where input order is itself deterministic (per-scenario decision
 /// order, etc.), so a stable sort reproduces the oracle while staying
 /// reproducible across runs.
-fn[T] stable_sort(arr : Array[T], cmp : (T, T) -> Int) -> Unit {
+fn[T] stable_sort(arr : Array[T], cmp : (T, T) -> Int32) -> Unit {
   // Simple insertion sort: stable, fine for the small slices these
   // renderers produce.
   for i in 1..<arr.length() {
@@ -1997,7 +2013,7 @@ fn trim_right_newlines(s : String) -> String {
   while end > 0 && chars[end - 1] == '\n' {
     end = end - 1
   }
-  s.substring(start=0, end=end)
+  s.substring(start=0, end~)
 }
 
 ///|
@@ -2034,9 +2050,9 @@ priv struct ContributingScenario {
 /// A normalized progress ratio (Go `ProgressReport`).
 priv struct ProgressReport {
   meth : String
-  implemented : Int
-  total : Int
-  percent : Int
+  implemented : Int32
+  total : Int32
+  percent : Int32
 }
 
 ///|
@@ -2044,8 +2060,8 @@ priv struct ProgressReport {
 priv struct GoalReport {
   goal : @model.Goal
   contributing : Array[ContributingScenario]
-  implemented : Int
-  total : Int
+  implemented : Int32
+  total : Int32
   progress : ProgressReport
 }
 
@@ -2062,7 +2078,7 @@ fn normalize_goal_progress_method(meth : String) -> String {
 
 ///|
 /// Severity weight (Go `severityWeight`): critical 5, minor 1, else 3.
-fn severity_weight(severity : String) -> Int {
+fn severity_weight(severity : String) -> Int32 {
   match severity {
     "critical" => 5
     "minor" => 1
@@ -2304,7 +2320,10 @@ fn flatten_milestone_scenarios(
 
 ///|
 /// Compute a Milestone's progress (Go `milestoneProgress`).
-fn milestone_progress(meth : String, goals : Array[GoalReport]) -> ProgressReport {
+fn milestone_progress(
+  meth : String,
+  goals : Array[GoalReport],
+) -> ProgressReport {
   let m = normalize_milestone_progress_method(meth)
   match m {
     "scenario-count" | "severity-weighted" =>
@@ -2587,7 +2606,8 @@ fn matches_docs_filter(
       }
     None => ()
   }
-  if opts.audience != "" && not(matches_docs_audience(all_tags, sc, opts.audience)) {
+  if opts.audience != "" &&
+    not(matches_docs_audience(all_tags, sc, opts.audience)) {
     return false
   }
   if opts.tags.length() > 0 && not(matches_any_tag(all_tags, opts.tags)) {
@@ -2598,10 +2618,7 @@ fn matches_docs_filter(
 
 ///|
 /// Flatten plans into docs entries (Go `CollectDocs`).
-fn collect_docs(
-  plans : Array[@model.Plan],
-  opts : DocsOptions,
-) -> Array[Entry] {
+fn collect_docs(plans : Array[@model.Plan], opts : DocsOptions) -> Array[Entry] {
   let out : Array[Entry] = []
   for p in plans {
     for name, t in p.tests {
@@ -2609,7 +2626,12 @@ fn collect_docs(
       if not(matches_docs_filter(t.tags, sc, opts)) {
         continue
       }
-      out.push(Entry::{ source_path: p.source_path, name, tst: t, scenario: sc })
+      out.push(Entry::{
+        source_path: p.source_path,
+        name,
+        tst: t,
+        scenario: sc,
+      })
     }
   }
   stable_sort(out, (a, c) => {
@@ -2681,7 +2703,12 @@ fn trim_space(s : String) -> String {
   let mut start = 0
   let mut end = chars.length()
   fn is_ws(c : Char) -> Bool {
-    c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\u{0B}' || c == '\u{0C}'
+    c == ' ' ||
+    c == '\t' ||
+    c == '\n' ||
+    c == '\r' ||
+    c == '\u{0B}' ||
+    c == '\u{0C}'
   }
 
   while start < end && is_ws(chars[start]) {
@@ -2828,7 +2855,7 @@ pub fn render_docs(
   tags : Array[String],
   hide_implementation : Bool,
 ) -> String {
-  let opts = DocsOptions::{ audience, tags, hide_implementation }
+  let opts = DocsOptions::{ audience, tags, hide_implementation, }
   let entries = collect_docs(plans, opts)
   let profile = profile_for_audience(audience)
   let b = StringBuilder::new()
@@ -3111,7 +3138,7 @@ fn check_unimplemented(plans : Array[@model.Plan]) -> Array[CheckIssue] {
     }
     d.sort_by((a, c) => lex_cmp(a, c))
     i.sort_by((a, c) => lex_cmp(a, c))
-    out.push(CheckIssue::{ spec_id: id, declared_in: d, implemented: i })
+    out.push(CheckIssue::{ spec_id: id, declared_in: d, implemented: i, })
   }
   out.sort_by((a, c) => lex_cmp(a.spec_id, c.spec_id))
   out
@@ -3119,7 +3146,7 @@ fn check_unimplemented(plans : Array[@model.Plan]) -> Array[CheckIssue] {
 
 ///|
 /// Number of unique active declared spec ids (Go `DeclaredSpecCount`).
-fn declared_spec_count(plans : Array[@model.Plan]) -> Int {
+fn declared_spec_count(plans : Array[@model.Plan]) -> Int32 {
   let ids : Map[String, Bool] = Map::new()
   if has_scenarios(plans) {
     for p in plans {
@@ -3227,15 +3254,14 @@ async fn list_pkfire_tasks(taskfile : String) -> Map[String, Bool]? {
   // `pkf` may be absent; the process layer surfaces that as a non-zero exit
   // (or an error we swallow), and we degrade to the file-existence check —
   // matching Go's `exec.LookPath` / `cmd.Output()` nil-on-failure path.
-  let (code, out_data, _) = @process.collect_output(
-    "pkf",
-    ["list", "--json", "-f", taskfile],
-  )
+  let (code, out_data, _) = @process.collect_output("pkf", [
+    "list", "--json", "-f", taskfile,
+  ])
   if code != 0 {
     return None
   }
   let text = @utf8.decode_lossy(out_data.binary()[:])
-  let parsed = try? @json.parse(text)
+  let parsed = Ok(@json.parse(text)) catch { error => Err(error) }
   match parsed {
     Ok(Object(o)) =>
       match o.get("tasks") {
@@ -3301,7 +3327,9 @@ async fn verify_implemented_at(
           }
           continue
         }
-        if im.kind == "task" && task_name != "" && path_part.has_suffix("Taskfile.pkl") {
+        if im.kind == "task" &&
+          task_name != "" &&
+          path_part.has_suffix("Taskfile.pkl") {
           let names = match task_cache.get(abs) {
             Some(v) => v
             None => {
@@ -3340,7 +3368,7 @@ async fn verify_implemented_at(
 pub struct CheckResult {
   stdout : String
   stderr : String
-  exit : Int
+  exit : Int32
 }
 
 ///|
@@ -3375,7 +3403,11 @@ pub async fn run_check(
         "pkspec: --strict: every implementedAt path resolves on disk\n",
       )
     }
-    return CheckResult::{ stdout: out.to_string(), stderr: err.to_string(), exit: 0 }
+    return CheckResult::{
+      stdout: out.to_string(),
+      stderr: err.to_string(),
+      exit: 0,
+    }
   }
   if unimplemented.length() > 0 {
     let mut crit = 0
@@ -3400,7 +3432,11 @@ pub async fn run_check(
       }
       let rs = review_status_for(plans, iss.spec_id)
       let sev = severity_for(plans, iss.spec_id)
-      let meta = if rs != "" && rs != "approved" { sev + ", " + rs } else { sev }
+      let meta = if rs != "" && rs != "approved" {
+        sev + ", " + rs
+      } else {
+        sev
+      }
       err.write_string(
         "  \{iss.spec_id} (\{meta}; declared in: \{join(iss.declared_in, ", ")})\{goal_suffix}\n",
       )
@@ -3418,7 +3454,7 @@ pub async fn run_check(
   err.write_string(
     "pkspec: \{unimplemented.length()} unimplemented spec(s), \{strict_issues.length()} missing impl path(s)\n",
   )
-  CheckResult::{ stdout: out.to_string(), stderr: err.to_string(), exit: 1 }
+  CheckResult::{ stdout: out.to_string(), stderr: err.to_string(), exit: 1, }
 }
 
 // ---- orphans ----
@@ -3496,7 +3532,7 @@ priv enum LintLevel {
 }
 
 ///|
-fn lint_level_rank(l : LintLevel) -> Int {
+fn lint_level_rank(l : LintLevel) -> Int32 {
   match l {
     LintInfo => 0
     LintWarn => 1
@@ -3958,7 +3994,9 @@ fn format_lint(issues : Array[LintIssue]) -> String {
   )
   for i in issues {
     let tag = "[" + lint_level_label(i.level) + "]"
-    b.write_string("\{pad_right(tag, 7)} \{i.rule} — \{i.subject}: \{i.message}\n")
+    b.write_string(
+      "\{pad_right(tag, 7)} \{i.rule} — \{i.subject}: \{i.message}\n",
+    )
     if i.fix != "" {
       b.write_string("        fix: \{i.fix}\n")
     }
@@ -3968,7 +4006,7 @@ fn format_lint(issues : Array[LintIssue]) -> String {
 
 ///|
 /// Exit code for a lint run (Go `LintExitCode`): 1 iff any error-level issue.
-fn lint_exit_code(issues : Array[LintIssue]) -> Int {
+fn lint_exit_code(issues : Array[LintIssue]) -> Int32 {
   for i in issues {
     match i.level {
       LintError => return 1
@@ -3980,7 +4018,7 @@ fn lint_exit_code(issues : Array[LintIssue]) -> Int {
 
 ///|
 /// Number of error-level issues (Go `countLintErrors`).
-fn count_lint_errors(issues : Array[LintIssue]) -> Int {
+fn count_lint_errors(issues : Array[LintIssue]) -> Int32 {
   let mut n = 0
   for i in issues {
     match i.level {
@@ -3998,7 +4036,7 @@ fn count_lint_errors(issues : Array[LintIssue]) -> Int {
 pub struct LintResult {
   stdout : String
   stderr : String
-  exit : Int
+  exit : Int32
 }
 
 ///|
@@ -4030,15 +4068,15 @@ fn run_lint(
   if lint_exit_code(issues) != 0 {
     // Go's main() prints the returned error: "N lint error(s)".
     let stderr = "pkspec: \{count_lint_errors(issues)} lint error(s)\n"
-    LintResult::{ stdout, stderr, exit: 1 }
+    LintResult::{ stdout, stderr, exit: 1, }
   } else {
-    LintResult::{ stdout, stderr: "", exit: 0 }
+    LintResult::{ stdout, stderr: "", exit: 0, }
   }
 }
 
 ///|
 /// Index of the first occurrence of `c` in `s` (-1 if absent).
-fn index_of_char(s : String, c : Char) -> Int {
+fn index_of_char(s : String, c : Char) -> Int32 {
   let chars = s.to_array()
   for i in 0..<chars.length() {
     if chars[i] == c {

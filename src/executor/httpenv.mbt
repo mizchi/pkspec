@@ -67,7 +67,7 @@ fn expand_env(s : String, m : Map[String, String]) -> String {
 ///     single special like `$1`, but HTTP url/header vars never use those).
 ///   - `$$`: returns special='$' so the caller emits a literal `$`.
 ///   - otherwise: name="" (the `$` is a literal).
-fn parse_var_ref(chars : Array[Char], start : Int) -> (String, Int, Char) {
+fn parse_var_ref(chars : Array[Char], start : Int32) -> (String, Int32, Char) {
   let n = chars.length()
   if start >= n {
     return ("", 0, ' ')
@@ -236,9 +236,9 @@ fn go_json_string(s : String) -> String {
         let code = c.to_int()
         if code < 0x20 {
           b.write_string("\\u")
-          b.write_char(hex_nibble((code / 4096) % 16))
-          b.write_char(hex_nibble((code / 256) % 16))
-          b.write_char(hex_nibble((code / 16) % 16))
+          b.write_char(hex_nibble(code / 4096 % 16))
+          b.write_char(hex_nibble(code / 256 % 16))
+          b.write_char(hex_nibble(code / 16 % 16))
           b.write_char(hex_nibble(code % 16))
         } else {
           b.write_char(c)
