@@ -1,6 +1,6 @@
 name = "mizchi/pkspec-conformance"
 
-version = "0.0.1"
+version = "0.0.2"
 
 preferred_target = "native"
 
