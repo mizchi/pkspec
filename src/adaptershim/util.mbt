@@ -33,7 +33,7 @@ async fn run_capture(
   extra_env? : Map[String, String],
   inherit_env~ : Bool = true,
   cwd? : String,
-) -> (Int, String, String) raise {
+) -> (Int32, String, String) {
   let tmp = @xfs.tmpdir(prefix="pkspec-shim-")
   let out_path = tmp + "/stdout"
   let err_path = tmp + "/stderr"
@@ -73,16 +73,20 @@ async fn run_capture(
     }
     // Read back after exit; the files always exist (we just truncated/created
     // them), but a runner that wrote nothing leaves them empty.
-    let so = (try? read_text(out_path)).unwrap_or("")
-    let se = (try? read_text(err_path)).unwrap_or("")
+    let so = (Ok(read_text(out_path)) catch { error => Err(error) }).unwrap_or(
+      "",
+    )
+    let se = (Ok(read_text(err_path)) catch { error => Err(error) }).unwrap_or(
+      "",
+    )
     (exit, so, se)
   } catch {
     e => {
-      let _ = try? @xfs.rmdir(tmp, recursive=true)
+      let _ = Ok(@xfs.rmdir(tmp, recursive=true)) catch { error => Err(error) }
       raise e
     }
   }
-  let _ = try? @xfs.rmdir(tmp, recursive=true)
+  let _ = Ok(@xfs.rmdir(tmp, recursive=true)) catch { error => Err(error) }
   result
 }
 
@@ -179,7 +183,7 @@ fn contains(s : String, sub : String) -> Bool {
 
 ///|
 /// Last index of `sub` in `s`, or None (Go `strings.LastIndex`).
-fn last_index(s : String, sub : String) -> Int? {
+fn last_index(s : String, sub : String) -> Int32? {
   let sa = s.to_array()
   let na = sub.to_array()
   if na.length() == 0 {
@@ -234,7 +238,7 @@ fn split_once(s : String, sep : String) -> (String, String) {
 }
 
 ///|
-fn index_of_char(chars : Array[Char], c : Char) -> Int {
+fn index_of_char(chars : Array[Char], c : Char) -> Int32 {
   for i in 0..<chars.length() {
     if chars[i] == c {
       return i
@@ -265,7 +269,10 @@ fn default_string(value : String, fallback : String) -> String {
 }
 
 ///|
-fn default_strings(values : Array[String], fallback : Array[String]) -> Array[String] {
+fn default_strings(
+  values : Array[String],
+  fallback : Array[String],
+) -> Array[String] {
   if values.length() == 0 {
     fallback
   } else {
@@ -425,7 +432,7 @@ fn match_segments(pattern : String, name : String) -> Bool {
 }
 
 ///|
-fn match_from(p : Array[Char], pi : Int, n : Array[Char], ni : Int) -> Bool {
+fn match_from(p : Array[Char], pi : Int32, n : Array[Char], ni : Int32) -> Bool {
   let mut pi = pi
   let mut ni = ni
   while pi < p.length() {
@@ -473,7 +480,7 @@ fn match_from(p : Array[Char], pi : Int, n : Array[Char], ni : Int) -> Bool {
 ///|
 /// Match a `[...]` class starting at `p[pi]=='['`. Returns (matched, index just
 /// past the closing `]`).
-fn match_class(p : Array[Char], pi : Int, ch : Char) -> (Bool, Int) {
+fn match_class(p : Array[Char], pi : Int32, ch : Char) -> (Bool, Int32) {
   let mut i = pi + 1
   let mut negated = false
   if i < p.length() && (p[i] == '^' || p[i] == '!') {
@@ -511,8 +518,20 @@ fn regexp_quote_meta(s : String) -> String {
   let b = StringBuilder::new()
   for c in s {
     match c {
-      '\\' | '.' | '+' | '*' | '?' | '(' | ')' | '|' | '[' | ']' | '{' | '}' |
-      '^' | '$' => {
+      '\\'
+      | '.'
+      | '+'
+      | '*'
+      | '?'
+      | '('
+      | ')'
+      | '|'
+      | '['
+      | ']'
+      | '{'
+      | '}'
+      | '^'
+      | '$' => {
         b.write_char('\\')
         b.write_char(c)
       }
@@ -554,7 +573,7 @@ fn compile_optional(pattern : String) -> @regexp.Regexp? {
   if pattern == "" {
     return None
   }
-  match (try? @regexp.compile(pattern)) {
+  match (Ok(@regexp.compile(pattern)) catch { error => Err(error) }) {
     Ok(re) => Some(re)
     Err(_) => None
   }
@@ -568,7 +587,7 @@ fn sort_cases(cases : Array[ShimCase]) -> Unit {
 ///|
 /// Byte-lexicographic comparison (Go `<` on strings): compare code units, the
 /// shorter string sorting first on a shared prefix.
-fn str_lex_compare(a : String, b : String) -> Int {
+fn str_lex_compare(a : String, b : String) -> Int32 {
   let ca = a.to_array()
   let cb = b.to_array()
   let n = if ca.length() < cb.length() { ca.length() } else { cb.length() }
@@ -615,7 +634,7 @@ fn json_bool(j : Json?) -> Bool {
 }
 
 ///|
-fn json_opt_int(j : Json?) -> Int? {
+fn json_opt_int(j : Json?) -> Int32? {
   match j {
     Some(Number(n, ..)) => Some(n.to_int())
     _ => None

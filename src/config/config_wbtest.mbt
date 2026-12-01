@@ -20,7 +20,7 @@ fn repo_root() -> String {
 
 ///|
 /// Assert `path` evaluates to a non-empty JSON object.
-async fn assert_evals_to_object(rel : String) -> Unit raise {
+async fn assert_evals_to_object(rel : String) -> Unit {
   let path = repo_root() + "/" + rel
   let json = eval_module_to_json(path)
   match json {

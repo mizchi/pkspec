@@ -21,7 +21,7 @@
 /// temp file its stdout is redirected to (for readyStdoutMatches polling).
 priv struct RunningBg {
   name : String
-  proc : @process.Process
+  proc : @background_process.Process
   stdout_path : String
 }
 
@@ -39,14 +39,14 @@ pub async fn run_one(
   workdir : String,
   state : Map[String, String],
   spec_ref : Array[String],
-  refresh_snapshots? : Bool = false,
-  source_path? : String = "",
-  update_inline? : Bool = false,
-  refresh_http? : Bool = false,
-  http_replay_only? : Bool = false,
-  refresh_ai? : Bool = false,
+  refresh_snapshots~ : Bool = false,
+  source_path~ : String = "",
+  update_inline~ : Bool = false,
+  refresh_http~ : Bool = false,
+  http_replay_only~ : Bool = false,
+  refresh_ai~ : Bool = false,
 ) -> Result {
-  let start = @async.now()
+  let start = @bench.monotonic_clock_start()
   let mode = t.mode()
   if mode is @model.Invalid {
     let res = Result::synthetic(
@@ -55,7 +55,7 @@ pub async fn run_one(
       ["specify exactly one of cmd / steps / parallelSteps"],
       spec_ref,
     )
-    res.duration_ms = @async.now() - start
+    res.duration_ms = elapsed_ms(start)
     return res
   }
   // Property-based mode (Go `runOne`): iterations > 1 runs the body N times
@@ -67,15 +67,13 @@ pub async fn run_one(
   if t.iterations > 1 {
     let last = if t.inputs.size() > 0 {
       run_input_iterated(
-        name, t, defaults, workdir, state, spec_ref, mode, start,
-        refresh_snapshots, source_path, update_inline, refresh_http,
-        http_replay_only, refresh_ai,
+        name, t, defaults, workdir, state, spec_ref, mode, start, refresh_snapshots,
+        source_path, update_inline, refresh_http, http_replay_only, refresh_ai,
       )
     } else {
       run_iterated(
-        name, t, defaults, workdir, state, spec_ref, mode, start,
-        refresh_snapshots, source_path, update_inline, refresh_http,
-        http_replay_only, refresh_ai,
+        name, t, defaults, workdir, state, spec_ref, mode, start, refresh_snapshots,
+        source_path, update_inline, refresh_http, http_replay_only, refresh_ai,
       )
     }
     return last
@@ -90,8 +88,8 @@ pub async fn run_one(
   while attempts < max_attempts {
     attempts = attempts + 1
     last = run_attempt(
-      name, t, defaults, workdir, state, spec_ref, mode, refresh_snapshots,
-      source_path, update_inline, refresh_http, http_replay_only, refresh_ai,
+      name, t, defaults, workdir, state, spec_ref, mode, refresh_snapshots, source_path,
+      update_inline, refresh_http, http_replay_only, refresh_ai,
     )
     if last.outcome is Passed {
       passed = passed + 1
@@ -101,7 +99,7 @@ pub async fn run_one(
   last.attempts = attempts
   last.passed_attempts = passed
   last.outcome = classify(last.outcome, attempts, passed, t.flaky_acceptable)
-  last.duration_ms = @async.now() - start
+  last.duration_ms = elapsed_ms(start)
   last
 }
 
@@ -125,23 +123,49 @@ async fn run_attempt(
   refresh_ai : Bool,
 ) -> Result {
   let res = Result::synthetic(name, Passed, [], spec_ref)
-  run_with_backgrounds(res, t, defaults, workdir, () => match mode {
-    @model.Cmd =>
-      run_cmd_into(
-        res, name, t, defaults, workdir, state, refresh_snapshots~, source_path~,
-        update_inline~,
-      )
-    @model.Steps =>
-      run_steps(
-        res, t, defaults, workdir, state, refresh_http~, http_replay_only~,
-        refresh_ai~, refresh_snapshots~, source_path~, update_inline~,
-      )
-    @model.ParallelSteps =>
-      run_parallel(
-        res, t, defaults, workdir, state, refresh_http~, http_replay_only~,
-        refresh_snapshots~, source_path~, update_inline~,
-      )
-    @model.Invalid => ()
+  run_with_backgrounds(res, t, defaults, workdir, () => {
+    match mode {
+      @model.Cmd =>
+        run_cmd_into(
+          res,
+          name,
+          t,
+          defaults,
+          workdir,
+          state,
+          refresh_snapshots~,
+          source_path~,
+          update_inline~,
+        )
+      @model.Steps =>
+        run_steps(
+          res,
+          t,
+          defaults,
+          workdir,
+          state,
+          refresh_http~,
+          http_replay_only~,
+          refresh_ai~,
+          refresh_snapshots~,
+          source_path~,
+          update_inline~,
+        )
+      @model.ParallelSteps =>
+        run_parallel(
+          res,
+          t,
+          defaults,
+          workdir,
+          state,
+          refresh_http~,
+          http_replay_only~,
+          refresh_snapshots~,
+          source_path~,
+          update_inline~,
+        )
+      @model.Invalid => ()
+    }
   })
   res
 }
@@ -174,15 +198,23 @@ pub async fn run_with_backgrounds(
     // Ensure teardown runs no matter how the group exits. `cancel` sends
     // SIGTERM then (after the grace window) SIGKILL via the spawn's
     // graceful-cancel handler.
-    group.add_defer(() => for rb in started {
-      rb.proc.cancel()
+    group.add_defer(() => {
+      for rb in started {
+        rb.proc.cancel()
+      }
     })
     let mut start_err = ""
     for b in t.backgrounds {
-      match (try? start_one_background(group, b, t, defaults, workdir)) {
+      match
+        (Ok(start_one_background(group, b, t, defaults, workdir)) catch {
+          error => Err(error)
+        }) {
         Ok(rb) => {
           started.push(rb)
-          match (try? wait_ready(b, rb, t, defaults, workdir)) {
+          match
+            (Ok(wait_ready(b, rb, t, defaults, workdir)) catch {
+              error => Err(error)
+            }) {
             Ok(_) => ()
             Err(e) => {
               start_err = "background \{rb.name}: \{e}"
@@ -215,7 +247,7 @@ async fn start_one_background(
   t : @model.Test,
   defaults : Defaults,
   workdir : String,
-) -> RunningBg raise {
+) -> RunningBg {
   let disp = bg_display_name(b)
   // portEnv: allocate a free TCP port and inject into the test env.
   match b.port_env {
@@ -238,7 +270,7 @@ async fn start_one_background(
   // discarded (Go uses io.Discard). The grace window maps to SIGTERM->SIGKILL.
   let tmp = @xfs.tmpdir(prefix="pkspec-bg-")
   let stdout_path = tmp + "/stdout.log"
-  let stdout_sink = @process.redirect_to_file(
+  let stdout_sink = @background_process.redirect_to_file(
     stdout_path,
     create_mode=CreateOrTruncate,
   )
@@ -247,7 +279,7 @@ async fn start_one_background(
   } else {
     5000
   }
-  let proc = @process.spawn(
+  let proc = @background_process.spawn(
     group,
     shell,
     ["-c", b.cmd],
@@ -255,13 +287,13 @@ async fn start_one_background(
     inherit_env=false,
     stdout=stdout_sink,
     cwd=dir,
-    cancel_handler=@process.graceful_cancel(
+    cancel_handler=@background_process.graceful_cancel(
       timeout=grace_ms,
       signal=@signal.SIGTERM,
     ),
     no_wait=true,
   )
-  RunningBg::{ name: disp, proc, stdout_path }
+  RunningBg::{ name: disp, proc, stdout_path, }
 }
 
 ///|
@@ -274,7 +306,7 @@ async fn wait_ready(
   t : @model.Test,
   defaults : Defaults,
   workdir : String,
-) -> Unit raise {
+) -> Unit {
   if b.ready_probe is None && b.ready_stdout_matches is None {
     @async.sleep(300)
     return
@@ -285,21 +317,22 @@ async fn wait_ready(
   let deadline = @async.now() + timeout_ms.to_int64()
   while @async.now() < deadline {
     match b.ready_stdout_matches {
-      Some(needle) =>
-        if read_bg_stdout(rb).contains(needle) {
-          return
-        }
+      Some(needle) => if read_bg_stdout(rb).contains(needle) { return }
       None => ()
     }
     match b.ready_probe {
       Some(probe) => {
-        let r = try? @process.collect_output(
-          "bash",
-          ["-c", probe],
-          extra_env=probe_env,
-          inherit_env=false,
-          cwd=dir,
-        )
+        let r = Ok(
+          @process.collect_output(
+            "bash",
+            ["-c", probe],
+            extra_env=probe_env,
+            inherit_env=false,
+            cwd=dir,
+          ),
+        ) catch {
+          error => Err(error)
+        }
         match r {
           Ok((0, _, _)) => return
           _ => ()
@@ -315,10 +348,12 @@ async fn wait_ready(
 }
 
 ///|
-priv suberror BackgroundError { BackgroundError(String) }
+priv suberror BackgroundError {
+  BackgroundError(String)
+}
 
 ///|
-impl Show for BackgroundError with output(self, logger) {
+impl Show for BackgroundError with fn output(self, logger) {
   let BackgroundError(msg) = self
   logger.write_string(msg)
 }
@@ -327,7 +362,7 @@ impl Show for BackgroundError with output(self, logger) {
 /// Read the background's captured-so-far stdout (best effort; an unreadable /
 /// not-yet-created file yields ""). Mirrors Go's `rb.stdout.String()`.
 async fn read_bg_stdout(rb : RunningBg) -> String {
-  match (try? @xfs.read_file(rb.stdout_path)) {
+  match (Ok(@xfs.read_file(rb.stdout_path)) catch { error => Err(error) }) {
     Ok(data) => bytes_to_string(data.binary())
     Err(_) => ""
   }
@@ -337,7 +372,7 @@ async fn read_bg_stdout(rb : RunningBg) -> String {
 /// Allocate a free TCP port on 127.0.0.1 (Go `getFreePort`): bind to port 0,
 /// read the assigned port, close immediately. The small TOCTOU window between
 /// close and the background re-binding is acceptable for test fixtures.
-async fn alloc_free_port() -> Int raise {
+async fn alloc_free_port() -> Int32 {
   let server = @socket.TcpServer::TcpServer(@socket.Addr::new(0x7f000001, 0))
   let port = server.addr().port()
   server.close()

@@ -13,11 +13,15 @@
 /// Null / Bool / Number / String / Array / Object exactly as Go's
 /// `reflect.TypeOf` does, so a stringified number/bool ("1" vs 1) is a type
 /// mismatch, not equality.
-pub fn diff_json(want : String, got : String, unordered : Array[String]) -> String {
-  let wv = try @json.parse(want) catch {
+pub fn diff_json(
+  want : String,
+  got : String,
+  unordered : Array[String],
+) -> String {
+  let wv = @json.parse(want) catch {
     e => return "golden is not valid JSON: \{e}"
   }
-  let gv = try @json.parse(got) catch {
+  let gv = @json.parse(got) catch {
     e => return "candidate stdout is not valid JSON: \{e}"
   }
   let set : Map[String, Bool] = {}
@@ -103,7 +107,7 @@ fn json_diff(
 /// Coarse scalar type tag, matching Go's {nil, bool, float64, string}.
 /// True and False share the "bool" tag (so true != false is a value
 /// mismatch, not a type mismatch), exactly like Go.
-fn scalar_type(j : Json) -> Int {
+fn scalar_type(j : Json) -> Int32 {
   match j {
     Null => 0
     True => 1
@@ -234,7 +238,7 @@ fn join_strings(parts : Array[String], sep : String) -> String {
 /// diverges from Go for equal-prefix strings of different length (e.g.
 /// ".git/hooks/pre-commit" vs ".git/hooks/pre-push"), so the conformance fs
 /// delta and canonical multiset sort MUST use this instead.
-pub fn lex_compare(a : String, b : String) -> Int {
+pub fn lex_compare(a : String, b : String) -> Int32 {
   let ca = a.to_array()
   let cb = b.to_array()
   let n = if ca.length() < cb.length() { ca.length() } else { cb.length() }
@@ -280,9 +284,7 @@ pub fn strip_json_keys(raw : String, keys : Array[String]) -> String {
   if keys.length() == 0 {
     return raw
   }
-  let v = try @json.parse(raw) catch {
-    _ => return raw
-  }
+  let v = @json.parse(raw) catch { _ => return raw }
   let set : Map[String, Bool] = {}
   for k in keys {
     set[k] = true
@@ -384,7 +386,7 @@ pub fn normalize_durations(s : String) -> String {
 /// `ms` / `s` / `m<digit>...` / `h<digit>...`). Mirrors the sweep sed's
 /// `[0-9.]+(ms|s|µs|m[0-9]...)` shape, generalized to the other units
 /// `time.Duration.String()` can emit.
-fn is_duration_token(chars : Array[Char], start : Int, end : Int) -> Bool {
+fn is_duration_token(chars : Array[Char], start : Int32, end : Int32) -> Bool {
   if start >= end {
     return false
   }
@@ -450,11 +452,11 @@ pub fn normalize_dates(s : String) -> String {
 ///|
 /// Whether `chars[start..start+10]` is exactly `YYYY-MM-DD` (4 digits, `-`, 2
 /// digits, `-`, 2 digits).
-fn is_iso_date(chars : Array[Char], start : Int) -> Bool {
+fn is_iso_date(chars : Array[Char], start : Int32) -> Bool {
   if start + 10 > chars.length() {
     return false
   }
-  fn dig(p : Int) -> Bool {
+  fn dig(p : Int32) -> Bool {
     chars[p] >= '0' && chars[p] <= '9'
   }
 

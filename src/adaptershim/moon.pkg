@@ -1,0 +1,26 @@
+import {
+  "moonbitlang/x/fs",
+  "mizchi/x/fs" @xfs,
+  "mizchi/x/process",
+  "moonbitlang/async",
+  "moonbitlang/async/stdio",
+  "moonbitlang/x/sys",
+  "moonbitlang/regexp",
+  "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+}
+
+warnings = "-29-20-6-1-15"
+
+options(
+  targets: {
+    "shim.mbt": [ "native" ],
+    "json.mbt": [ "native" ],
+    "discover.mbt": [ "native" ],
+    "fs.mbt": [ "native" ],
+    "run.mbt": [ "native" ],
+    "util.mbt": [ "native" ],
+    "shim_wbtest.mbt": [ "native" ],
+  },
+)

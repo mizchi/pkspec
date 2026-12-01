@@ -26,12 +26,12 @@ pub async fn run_steps(
   defaults : Defaults,
   workdir : String,
   extra_env : Map[String, String],
-  refresh_http? : Bool = false,
-  http_replay_only? : Bool = false,
-  refresh_ai? : Bool = false,
-  refresh_snapshots? : Bool = false,
-  source_path? : String = "",
-  update_inline? : Bool = false,
+  refresh_http~ : Bool = false,
+  http_replay_only~ : Bool = false,
+  refresh_ai~ : Bool = false,
+  refresh_snapshots~ : Bool = false,
+  source_path~ : String = "",
+  update_inline~ : Bool = false,
 ) -> Unit {
   let state : Map[String, String] = Map::new()
   for k, v in extra_env {
@@ -47,8 +47,8 @@ pub async fn run_steps(
       continue
     }
     let sr = run_step(
-      step, t, defaults, workdir, state, refresh_http, http_replay_only,
-      refresh_snapshots, source_path, update_inline,
+      step, t, defaults, workdir, state, refresh_http, http_replay_only, refresh_snapshots,
+      source_path, update_inline,
     )
     // Captures fire only on success (Go's `sr.Outcome == OutcomePassed`).
     if sr.outcome is Passed {
@@ -88,11 +88,11 @@ pub async fn run_parallel(
   defaults : Defaults,
   workdir : String,
   extra_env : Map[String, String],
-  refresh_http? : Bool = false,
-  http_replay_only? : Bool = false,
-  refresh_snapshots? : Bool = false,
-  source_path? : String = "",
-  update_inline? : Bool = false,
+  refresh_http~ : Bool = false,
+  http_replay_only~ : Bool = false,
+  refresh_snapshots~ : Bool = false,
+  source_path~ : String = "",
+  update_inline~ : Bool = false,
 ) -> Unit {
   let n = t.parallel_steps.length()
   // Pre-size the slot array; tasks write their result into their own index.
@@ -108,8 +108,8 @@ pub async fn run_parallel(
         }
         slots[idx] = Some(
           run_step(
-            step, t, defaults, workdir, per_state, refresh_http,
-            http_replay_only, refresh_snapshots, source_path, update_inline,
+            step, t, defaults, workdir, per_state, refresh_http, http_replay_only,
+            refresh_snapshots, source_path, update_inline,
           ),
         )
       })
@@ -223,8 +223,7 @@ async fn run_step_once(
     "sql" => run_sql_step(step, t, defaults, workdir, state)
     "playwright" =>
       run_playwright_step(
-        step, t, defaults, workdir, state, refresh_snapshots, source_path,
-        update_inline,
+        step, t, defaults, workdir, state, refresh_snapshots, source_path, update_inline,
       )
     "playwright-test" =>
       run_playwright_test_step(
@@ -268,8 +267,8 @@ async fn run_step_eventually(
   while true {
     attempts = attempts + 1
     last = run_step_once(
-      step, t, defaults, workdir, state, refresh_http, http_replay_only,
-      refresh_snapshots, source_path, update_inline,
+      step, t, defaults, workdir, state, refresh_http, http_replay_only, refresh_snapshots,
+      source_path, update_inline,
     )
     if last.outcome is Passed {
       return last
@@ -290,7 +289,7 @@ async fn run_step_eventually(
 /// Render `n` seconds the way Go's `time.Duration.String()` renders
 /// `n * time.Second`: `"<n>s"` for a whole-second value (e.g. `2` -> `"2s"`).
 /// The `eventually` timeout is always a whole second count, so this is exact.
-fn go_duration_secs(n : Int) -> String {
+fn go_duration_secs(n : Int32) -> String {
   "\{n}s"
 }
 
@@ -330,15 +329,19 @@ async fn run_shell_step(
   }
   let env = merge_env([defaults.env, t.env, state, step.env])
   let dir = resolve_dir_n(workdir, [t.workdir, step.workdir])
-  let start = @async.now()
-  let spawn = try? @process.collect_output(
-    shell,
-    ["-c", cmd],
-    extra_env=env,
-    inherit_env=false,
-    cwd=dir,
-  )
-  sr.duration_ms = @async.now() - start
+  let start = @bench.monotonic_clock_start()
+  let spawn = Ok(
+    @process.collect_output(
+      shell,
+      ["-c", cmd],
+      extra_env=env,
+      inherit_env=false,
+      cwd=dir,
+    ),
+  ) catch {
+    error => Err(error)
+  }
+  sr.duration_ms = elapsed_ms(start)
   match spawn {
     Err(e) => {
       sr.outcome = Errored
@@ -352,22 +355,26 @@ async fn run_shell_step(
       sr.stdout = stdout
       sr.stderr = stderr
       if exit != step.expect_exit_code {
-        sr.reasons.push("expected exit code \{step.expect_exit_code}, got \{exit}")
+        sr.reasons.push(
+          "expected exit code \{step.expect_exit_code}, got \{exit}",
+        )
       }
-      for r in assert_shell_stream("stdout", stdout, StreamAssertions::{
-        exact: step.expect_stdout,
-        contains: step.expect_stdout_contains,
-        matches: step.expect_stdout_matches,
-        json_path: step.expect_stdout_json_path,
-      }) {
+      for
+        r in assert_shell_stream("stdout", stdout, StreamAssertions::{
+          exact: step.expect_stdout,
+          contains: step.expect_stdout_contains,
+          matches: step.expect_stdout_matches,
+          json_path: step.expect_stdout_json_path,
+        }) {
         sr.reasons.push(r)
       }
-      for r in assert_shell_stream("stderr", stderr, StreamAssertions::{
-        exact: step.expect_stderr,
-        contains: step.expect_stderr_contains,
-        matches: step.expect_stderr_matches,
-        json_path: step.expect_stderr_json_path,
-      }) {
+      for
+        r in assert_shell_stream("stderr", stderr, StreamAssertions::{
+          exact: step.expect_stderr,
+          contains: step.expect_stderr_contains,
+          matches: step.expect_stderr_matches,
+          json_path: step.expect_stderr_json_path,
+        }) {
         sr.reasons.push(r)
       }
       // inlineStdout: requires a step name to identify the source block
@@ -388,14 +395,20 @@ async fn run_shell_step(
         }
         match
           check_inline(
-            block, "inlineStdout", step.inline_stdout, stdout, "", false,
+            block,
+            "inlineStdout",
+            step.inline_stdout,
+            stdout,
+            "",
+            false,
           ) {
           Some(r) => sr.reasons.push(r)
           None => ()
         }
       } else {
         match step.inline_stdout {
-          Some(_) => sr.reasons.push("inlineStdout requires step.name to be set")
+          Some(_) =>
+            sr.reasons.push("inlineStdout requires step.name to be set")
           None => ()
         }
       }

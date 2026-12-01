@@ -18,20 +18,18 @@ async test "fetch_uri follows a relative 302 redirect" {
         defer conn.close()
         ignore(conn.read_request())
         conn.skip_request_body()
-        let extra : Map[String, String] = { "Location": "/b" }
+        let extra = Map([(@async_http.CaseInsensitiveString("Location"), "/b")])
         conn.send_response(302, "Found", extra_headers=extra)
         conn.end_response()
       }
       // Second request: /b -> 200 "hello"
-      {
-        let (conn, _) = server.accept()
-        defer conn.close()
-        ignore(conn.read_request())
-        conn.skip_request_body()
-        conn.send_response(200, "OK")
-        conn.write_string("hello")
-        conn.end_response()
-      }
+      let (conn, _) = server.accept()
+      defer conn.close()
+      ignore(conn.read_request())
+      conn.skip_request_body()
+      conn.send_response(200, "OK")
+      conn.write_string("hello")
+      conn.end_response()
     })
     let got = fetch_uri("http://127.0.0.1:\{port}/a")
     assert_eq(got, Some("hello"))

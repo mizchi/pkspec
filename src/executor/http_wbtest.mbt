@@ -8,9 +8,7 @@
 ///|
 /// Build a steps-body Test from a single rendered step-JSON fragment.
 fn steps_test(step_json : String) -> @model.Test raise {
-  let j = @json.parse(
-    "{\"tests\":{\"t\":{\"steps\":[\{step_json}]}}}",
-  )
+  let j = @json.parse("{\"tests\":{\"t\":{\"steps\":[\{step_json}]}}}")
   let plan = @model.plan_from_json(j, "/tmp/Test.pkl")
   plan.tests.get("t").unwrap()
 }
@@ -28,9 +26,9 @@ fn http_step_json(url : String, assert_json : String) -> String {
 async fn write_test_cassette(
   dir : String,
   url : String,
-  status : Int,
+  status : Int32,
   body : String,
-) -> Unit raise {
+) -> Unit {
   @xfs.mkdir(dir + "/.pkspec/http", recursive=true)
   let h = http_digest("GET", url, "")
   let cas = "{\"hash\":\{go_json_string(h)},\"method\":\"GET\",\"url\":\{go_json_string(url)},\"status\":\{status},\"headers\":{\"Content-Type\":[\"application/json\"]},\"body\":\{go_json_string(body)},\"updated_at\":\"2026-01-01T00:00:00Z\"}"
@@ -43,7 +41,9 @@ async test "http replay: cassette hit passes status + jsonpath" {
   let url = "http://127.0.0.1:1/counter"
   write_test_cassette(dir, url, 200, "{\"call\": 1}")
   let t = steps_test(
-    http_step_json(url, "\"expectStatus\":200,\"expectBodyJsonPath\":{\"call\":1}"),
+    http_step_json(
+      url, "\"expectStatus\":200,\"expectBodyJsonPath\":{\"call\":1}",
+    ),
   )
   let res = Result::synthetic("t", Passed, [], [])
   run_steps(res, t, Defaults::new(), dir, {}, http_replay_only=true)
@@ -126,16 +126,14 @@ test "expand_env: $VAR / ${VAR} / unknown / $$ semantics" {
 
 ///|
 test "go_json_marshal: sorted keys, compact, HTML-escaped" {
-  let j = @json.parse(
-    "{\"b\":\"x\",\"a\":1,\"nested\":{\"k\":true}}",
-  )
+  let j = @json.parse("{\"b\":\"x\",\"a\":1,\"nested\":{\"k\":true}}")
   // Sorted keys (a,b,nested), no spaces, ints without `.0`.
-  assert_eq(
-    go_json_marshal(j),
-    "{\"a\":1,\"b\":\"x\",\"nested\":{\"k\":true}}",
-  )
+  assert_eq(go_json_marshal(j), "{\"a\":1,\"b\":\"x\",\"nested\":{\"k\":true}}")
   // HTML escaping of < > &.
-  assert_eq(go_json_marshal(@json.parse("\"a<b>&c\"")), "\"a\\u003cb\\u003e\\u0026c\"")
+  assert_eq(
+    go_json_marshal(@json.parse("\"a<b>&c\"")),
+    "\"a\\u003cb\\u003e\\u0026c\"",
+  )
 }
 
 ///|

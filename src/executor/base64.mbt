@@ -52,7 +52,7 @@ fn base64_encode(data : Bytes) -> String {
 ///|
 /// Reverse-lookup for a Base64 alphabet char; -1 for any non-alphabet char
 /// (including `=`, which is handled separately as padding).
-fn b64_value(c : Char) -> Int {
+fn b64_value(c : Char) -> Int32 {
   let x = c.to_int()
   if x >= 'A'.to_int() && x <= 'Z'.to_int() {
     x - 'A'.to_int()
@@ -130,10 +130,12 @@ fn base64_decode(s : String) -> Bytes raise {
 }
 
 ///|
-priv suberror Base64Error { Base64Error(String) }
+priv suberror Base64Error {
+  Base64Error(String)
+}
 
 ///|
-impl Show for Base64Error with output(self, logger) {
+impl Show for Base64Error with fn output(self, logger) {
   let Base64Error(msg) = self
   logger.write_string(msg)
 }

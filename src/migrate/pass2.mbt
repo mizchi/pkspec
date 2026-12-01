@@ -3,6 +3,7 @@
 // + the inline one-liner pre-pass.
 
 ///|
+#derive(Eq)
 priv enum FrameKind {
   Module
   Tests
@@ -13,7 +14,7 @@ priv enum FrameKind {
   TestBody
   StepBody
   Other
-} derive(Eq)
+}
 
 ///|
 priv struct BodyFrame {
@@ -44,7 +45,10 @@ fn migrate_body_consolidation(
 ///|
 /// rewriteInlineOneLiners: regex pre-pass for the single-line cases the walker
 /// can't absorb (block opens AND closes on the same line).
-fn rewrite_inline_one_liners(source : String, active_kind : FrameKind) -> String {
+fn rewrite_inline_one_liners(
+  source : String,
+  active_kind : FrameKind,
+) -> String {
   if active_kind != StepBody && active_kind != TestBody {
     return source
   }
@@ -115,7 +119,13 @@ fn body_consolidation_pass(
   let out = StringBuilder::new()
   let notes : Array[Note] = []
   let stack : Array[BodyFrame] = [
-    { kind: Module, content_indent: "", body_lines: [], discriminator: "", already_migrated: false },
+    {
+      kind: Module,
+      content_indent: "",
+      body_lines: [],
+      discriminator: "",
+      already_migrated: false,
+    },
   ]
   let mut body_value_depth = 0
   let mut in_triple_quote = false
@@ -199,7 +209,7 @@ priv enum Consumed {
   NotConsumed
   Consumed1
   // (isTripleQuoteOpen, valueDepth)
-  ConsumedMulti(Bool, Int)
+  ConsumedMulti(Bool, Int32)
 }
 
 ///|
@@ -208,10 +218,10 @@ fn try_collect_body_field(
   top_f : BodyFrame,
   line : String,
   raw : String,
-  opens : Int,
-  closes : Int,
+  opens : Int32,
+  closes : Int32,
   _lines : Array[String],
-  i : Int,
+  i : Int32,
   notes : Array[Note],
   path : String,
 ) -> Consumed {
@@ -250,7 +260,10 @@ fn try_collect_body_field(
 fn classify_discriminator(fk : FrameKind, trimmed : String) -> (String, Bool) {
   match fk {
     StepBody =>
-      match match_discriminator(trimmed, ["cmd", "http", "playwrightTest", "playwright", "sql"]) {
+      match
+        match_discriminator(trimmed, [
+          "cmd", "http", "playwrightTest", "playwright", "sql",
+        ]) {
         Some(d) => (d, true)
         None => ("", false)
       }
@@ -270,7 +283,9 @@ fn classify_discriminator(fk : FrameKind, trimmed : String) -> (String, Bool) {
 fn match_discriminator(trimmed : String, names : Array[String]) -> String? {
   for name in names {
     if has_prefix(trimmed, name) {
-      let rest = trim_space(trimmed.substring(start=name.length(), end=trimmed.length()))
+      let rest = trim_space(
+        trimmed.substring(start=name.length(), end=trimmed.length()),
+      )
       // Go regex: `name\s*(=|\{)` — after the name (and optional ws) the next
       // non-ws char must be '=' or '{'. trim_space on the rest then check head.
       if rest.length() > 0 {
@@ -304,16 +319,18 @@ fn allowed_siblings(fk : FrameKind, disc : String) -> Array[String] {
   match fk {
     StepBody =>
       match disc {
-        "cmd" => [
-          "shell", "stdin", "shellExpectations", "inlineStdout", "captureStdout",
-          "captureExitCode",
-        ]
-        "http" => [
-          "expectStatus", "expectStatusBetween", "expectBodyEquals", "expectBodyContains",
-          "expectHeaderEquals", "expectBodyJsonPath", "inlineHttpBody", "inlineJsonPath",
-          "inlineHeaders", "captureBody", "captureStatus", "captureBodyJsonPath",
-          "cassette",
-        ]
+        "cmd" =>
+          [
+            "shell", "stdin", "shellExpectations", "inlineStdout", "captureStdout",
+            "captureExitCode",
+          ]
+        "http" =>
+          [
+            "expectStatus", "expectStatusBetween", "expectBodyEquals", "expectBodyContains",
+            "expectHeaderEquals", "expectBodyJsonPath", "inlineHttpBody", "inlineJsonPath",
+            "inlineHeaders", "captureBody", "captureStatus", "captureBodyJsonPath",
+            "cassette",
+          ]
         "playwright" => ["inlineConsoleLog"]
         "playwrightTest" => []
         "sql" => ["inlineSqlRows"]
@@ -321,10 +338,11 @@ fn allowed_siblings(fk : FrameKind, disc : String) -> Array[String] {
       }
     TestBody =>
       match disc {
-        "cmd" => [
-          "stdin", "shellExpectations", "expectStdoutSnapshot", "expectStderrSnapshot",
-          "inlineStdout", "inlineStderr",
-        ]
+        "cmd" =>
+          [
+            "stdin", "shellExpectations", "expectStdoutSnapshot", "expectStderrSnapshot",
+            "inlineStdout", "inlineStderr",
+          ]
         "steps" => []
         "parallelSteps" => []
         _ => []
@@ -339,7 +357,9 @@ fn match_field_line(trimmed : String, name : String) -> Bool {
   if not(has_prefix(trimmed, name)) {
     return false
   }
-  let rest = trim_space(trimmed.substring(start=name.length(), end=trimmed.length()))
+  let rest = trim_space(
+    trimmed.substring(start=name.length(), end=trimmed.length()),
+  )
   has_prefix(rest, "=") || has_prefix(rest, "{")
 }
 
@@ -396,8 +416,8 @@ fn update_stack(
   top_f : BodyFrame,
   raw : String,
   trimmed : String,
-  opens : Int,
-  closes : Int,
+  opens : Int32,
+  closes : Int32,
 ) -> Unit {
   if opens == 0 && closes > 0 {
     for _ in 0..<closes {
@@ -453,7 +473,7 @@ fn update_stack(
       }
     }
   } else if delta < 0 {
-    for _ in 0..<(-delta) {
+    for _ in 0..<-delta {
       if stack.length() > 1 {
         stack.pop() |> ignore
       }

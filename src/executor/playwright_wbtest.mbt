@@ -48,13 +48,11 @@ async test "harness: embedded constant is byte-identical to harness/playwright.m
   // The wbtest cwd varies (package dir under moon test, repo root under the
   // conformance driver), so probe a few candidate paths.
   let candidates = [
-    "harness/playwright.mjs",
-    "../../../harness/playwright.mjs",
-    "../../../../harness/playwright.mjs",
+    "harness/playwright.mjs", "../../../harness/playwright.mjs", "../../../../harness/playwright.mjs",
   ]
   let mut expected = ""
   for p in candidates {
-    match (try? @xfs.read_file(p)) {
+    match (Ok(@xfs.read_file(p)) catch { error => Err(error) }) {
       Ok(d) => {
         expected = bytes_to_string(d.binary())
         break
@@ -160,7 +158,10 @@ test "format_pct: %.2f parity" {
 
 ///|
 test "trim_to_final + one_line" {
-  assert_eq(trim_to_final("chromium › tests/login.spec.ts › Login"), "Login")
+  assert_eq(
+    trim_to_final("chromium › tests/login.spec.ts › Login"),
+    "Login",
+  )
   assert_eq(trim_to_final("tests/login.spec.ts"), "login.spec.ts")
   assert_eq(trim_to_final("flat"), "flat")
   assert_eq(one_line("a\nb\r\nc"), "a b  c")

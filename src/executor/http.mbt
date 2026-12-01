@@ -30,7 +30,7 @@
 /// `Get` matches Go's `http.Header.Get`), and the raw body string. `err` is a
 /// non-empty dispatch-failure message (mapped to an Errored step).
 priv struct HttpResponse {
-  status : Int
+  status : Int32
   headers : Map[String, Array[String]]
   body : String
 }
@@ -101,8 +101,7 @@ async fn run_http_step(
 
   // Dispatch (cassette replay / record / live).
   let disp = http_dispatch(
-    step, h, url, req_body, env_map, auto_content_type, workdir, refresh_http,
-    http_replay_only,
+    step, h, url, req_body, env_map, auto_content_type, workdir, refresh_http, http_replay_only,
   )
   match disp {
     DispatchErr(msg) => {
@@ -166,7 +165,7 @@ async fn run_http_step(
       // compare JSON-normalized. `$VAR` expansion applies to string
       // expectations (Go expands only string leaves).
       if step.expect_body_json_path.size() > 0 {
-        let parsed = try? @json.parse(body)
+        let parsed = Ok(@json.parse(body)) catch { error => Err(error) }
         match parsed {
           Err(_) =>
             for path in sorted_keys(step.expect_body_json_path) {
@@ -208,7 +207,7 @@ async fn run_http_step(
           None => ()
         }
         if step.capture_body_json_path.size() > 0 {
-          let parsed = try? @json.parse(body)
+          let parsed = Ok(@json.parse(body)) catch { error => Err(error) }
           match parsed {
             Ok(root) =>
               for path, var_name in step.capture_body_json_path {
@@ -294,7 +293,10 @@ async fn http_dispatch(
           body: resp.body,
           updated_at: now_rfc3339(),
         }
-        match (try? write_http_cassette(cassette_path(workdir, cassette_name), cas)) {
+        match
+          (Ok(write_http_cassette(cassette_path(workdir, cassette_name), cas)) catch {
+            error => Err(error)
+          }) {
           Ok(_) => ()
           Err(e) =>
             @stdio.stderr.write(
@@ -380,7 +382,7 @@ async fn live_http(
   for k, v in resp.headers {
     headers[canonical_header_key(k)] = [v]
   }
-  DispatchOk(HttpResponse::{ status: resp.code, headers, body: body_text })
+  DispatchOk(HttpResponse::{ status: resp.code, headers, body: body_text, })
 }
 
 // ── Cassette on-disk shape ────────────────────────────────────────────
@@ -392,7 +394,7 @@ priv struct HttpCassette {
   http_method : String
   url : String
   request_body : String
-  status : Int
+  status : Int32
   headers : Map[String, Array[String]]
   body : String
   updated_at : String
@@ -425,7 +427,7 @@ fn sha256_hex(b : Bytes) -> String {
 }
 
 ///|
-fn hex_nibble(n : Int) -> Char {
+fn hex_nibble(n : Int32) -> Char {
   if n < 10 {
     Char::from_int('0'.to_int() + n)
   } else {
@@ -445,12 +447,12 @@ fn cassette_path(workdir : String, name : String) -> String {
 /// Read + decode a cassette JSON file (Go `readHttpCassette`). Any read /
 /// parse failure => None (treated as a miss).
 async fn read_http_cassette(path : String) -> HttpCassette? {
-  let data = try? @xfs.read_file(path)
+  let data = Ok(@xfs.read_file(path)) catch { error => Err(error) }
   let text = match data {
     Ok(d) => bytes_to_string(d.binary())
     Err(_) => return None
   }
-  let parsed = try? @json.parse(text)
+  let parsed = Ok(@json.parse(text)) catch { error => Err(error) }
   match parsed {
     Ok(Object(o)) =>
       Some(HttpCassette::{
@@ -476,7 +478,7 @@ fn cassette_str(j : Json?) -> String {
 }
 
 ///|
-fn cassette_int(j : Json?) -> Int {
+fn cassette_int(j : Json?) -> Int32 {
   match j {
     Some(Number(x, ..)) => x.to_int()
     _ => 0
@@ -515,7 +517,7 @@ fn cassette_headers(j : Json?) -> Map[String, Array[String]] {
 /// Write a cassette JSON file (Go `writeHttpCassette`): MkdirAll the dir, then
 /// atomic tmp+rename. The bytes match Go's `json.MarshalIndent(c, "", "  ")`
 /// field order + 2-space indent (modulo the volatile `updated_at`).
-async fn write_http_cassette(path : String, cas : HttpCassette) -> Unit raise {
+async fn write_http_cassette(path : String, cas : HttpCassette) -> Unit {
   let dir = parent_of(path)
   if dir != "" && not(@xfs.exists(dir)) {
     @xfs.mkdir(dir, recursive=true)
@@ -537,7 +539,9 @@ fn encode_cassette(cas : HttpCassette) -> String {
   b.write_string("{\n")
   let lines : Array[String] = []
   lines.push("  \{go_json_string("hash")}: \{go_json_string(cas.hash)}")
-  lines.push("  \{go_json_string("method")}: \{go_json_string(cas.http_method)}")
+  lines.push(
+    "  \{go_json_string("method")}: \{go_json_string(cas.http_method)}",
+  )
   lines.push("  \{go_json_string("url")}: \{go_json_string(cas.url)}")
   // request_body is `omitempty`: emitted only when non-empty.
   if cas.request_body != "" {

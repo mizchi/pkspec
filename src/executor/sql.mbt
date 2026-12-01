@@ -184,14 +184,18 @@ async fn run_sql_step(
     match actual {
       None => {
         sr.outcome = Failed
-        sr.reasons.push("inlineSqlRows \{go_quote(path)}: not found in row output")
+        sr.reasons.push(
+          "inlineSqlRows \{go_quote(path)}: not found in row output",
+        )
         return sr
       }
       Some(a) => {
         let raw = go_json_marshal(a)
         if raw != expected {
           sr.outcome = Failed
-          sr.reasons.push("inlineSqlRows[\{go_quote(path)}] mismatch:\n\{diff(expected, raw)}")
+          sr.reasons.push(
+            "inlineSqlRows[\{go_quote(path)}] mismatch:\n\{diff(expected, raw)}",
+          )
           return sr
         }
       }
@@ -206,7 +210,10 @@ async fn run_sql_step(
 /// `expandSqlArgs` (Go): forward each arg verbatim, except String entries get
 /// `$VAR` substitution against the merged env. Non-string entries pass through
 /// untouched so the right type is bound.
-fn expand_sql_args(args : Array[Json], env : Map[String, String]) -> Array[Json] {
+fn expand_sql_args(
+  args : Array[Json],
+  env : Map[String, String],
+) -> Array[Json] {
   let out : Array[Json] = []
   for a in args {
     match a {
@@ -270,11 +277,7 @@ fn parse_sql_dsn(dsn : String, workdir : String) -> SqlRun[String] {
     if rest == ":memory:" || rest == "" {
       return SqlOk(":memory:")
     }
-    let path = if rest.has_prefix("/") {
-      rest
-    } else {
-      join_dir(workdir, rest)
-    }
+    let path = if rest.has_prefix("/") { rest } else { join_dir(workdir, rest) }
     SqlOk(path)
   } else {
     SqlErr(
@@ -285,7 +288,7 @@ fn parse_sql_dsn(dsn : String, workdir : String) -> SqlRun[String] {
 
 ///|
 /// Index of the first occurrence of `b` in `s` (Go `strings.IndexByte`), or -1.
-fn index_byte(s : String, b : Char) -> Int {
+fn index_byte(s : String, b : Char) -> Int32 {
   let chars = s.to_array()
   for i in 0..<chars.length() {
     if chars[i] == b {
@@ -410,7 +413,9 @@ async fn run_sqlite3(
   } else {
     [data_source, query]
   }
-  let spawn = try? @process.collect_output("sqlite3", argv, inherit_env=true)
+  let spawn = Ok(@process.collect_output("sqlite3", argv, inherit_env=true)) catch {
+    error => Err(error)
+  }
   match spawn {
     Err(e) => SqlErr("could not start sqlite3: \{e}")
     Ok((exit, out_data, err_data)) => {
@@ -443,7 +448,7 @@ fn parse_sqlite_rows(stdout : String) -> Json {
   if trimmed == "" {
     return Json::array([])
   }
-  match (try? @json.parse(stdout)) {
+  match (Ok(@json.parse(stdout)) catch { error => Err(error) }) {
     Ok(Array(a)) => Json::array(a)
     Ok(other) => other
     Err(_) => Json::array([])
@@ -452,7 +457,7 @@ fn parse_sqlite_rows(stdout : String) -> Json {
 
 ///|
 /// Row count of a parsed row-array `Json` (Go `len(out)` over the row slice).
-fn rows_len(j : Json) -> Int {
+fn rows_len(j : Json) -> Int32 {
   match j {
     Array(a) => a.length()
     _ => 0
@@ -462,7 +467,7 @@ fn rows_len(j : Json) -> Int {
 ///|
 /// Parse the `changes()` value from a DML invocation's stdout — the LAST non-
 /// empty line (the `SELECT changes();` result, list mode = bare integer).
-fn parse_changes(stdout : String) -> Int {
+fn parse_changes(stdout : String) -> Int32 {
   let mut last = ""
   let buf = StringBuilder::new()
   for c in stdout {
@@ -516,7 +521,7 @@ fn trim_ws(s : String) -> String {
 ///|
 /// Parse a decimal integer (Go `int(affected)`); a non-numeric / empty string
 /// degrades to 0 (Go degrades an unreported RowsAffected to 0).
-fn parse_int_or_zero(s : String) -> Int {
+fn parse_int_or_zero(s : String) -> Int32 {
   if s == "" {
     return 0
   }

@@ -44,9 +44,13 @@ pub fn assert_shell_stream(
     // compile error here, which is the loud-fail we want).
     let (body, flags) = split_inline_flags(pattern)
     let compiled = if flags == "" {
-      try? @regexp.compile(body)
+      Ok(@regexp.compile(body)) catch {
+        error => Err(error)
+      }
     } else {
-      try? @regexp.compile(body, flags~)
+      Ok(@regexp.compile(body, flags~)) catch {
+        error => Err(error)
+      }
     }
     match compiled {
       Err(_) =>
@@ -67,7 +71,7 @@ pub fn assert_shell_stream(
   if a.json_path.is_empty() {
     return reasons
   }
-  let parsed = try? @json.parse(actual)
+  let parsed = Ok(@json.parse(actual)) catch { error => Err(error) }
   match parsed {
     Err(_) =>
       // Not valid JSON: one reason per path, sorted (Go's `sortedAnyMapKeys`).
@@ -170,7 +174,12 @@ fn json_path_lookup(root : Json, path : String) -> Json? {
         }
       Array(a) =>
         match parse_index(seg) {
-          Some(i) => if i >= 0 && i < a.length() { cur = a[i] } else { return None }
+          Some(i) =>
+            if i >= 0 && i < a.length() {
+              cur = a[i]
+            } else {
+              return None
+            }
           None => return None
         }
       _ => return None
@@ -198,7 +207,7 @@ fn split_dot(s : String) -> Array[String] {
 
 ///|
 /// Parse a non-negative decimal index, or None if `s` is not all-digits.
-fn parse_index(s : String) -> Int? {
+fn parse_index(s : String) -> Int32? {
   if s == "" {
     return None
   }
@@ -292,7 +301,7 @@ fn diff(expected : String, actual : String) -> String {
 ///|
 /// Codepoint-wise lexicographic compare (Go's `sort.Strings` ordering), not
 /// MoonBit's default length-first `String::compare`.
-fn str_lex_compare(a : String, b : String) -> Int {
+fn str_lex_compare(a : String, b : String) -> Int32 {
   let ca = a.to_array()
   let cb = b.to_array()
   let n = if ca.length() < cb.length() { ca.length() } else { cb.length() }
@@ -344,7 +353,7 @@ fn go_quote(s : String) -> String {
 }
 
 ///|
-fn hex_digit(n : Int) -> Char {
+fn hex_digit(n : Int32) -> Char {
   if n < 10 {
     Char::from_int('0'.to_int() + n)
   } else {

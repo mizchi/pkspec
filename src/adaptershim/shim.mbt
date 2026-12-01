@@ -43,7 +43,7 @@ pub(all) struct ShimCase {
   spec_ref : Array[String]
   tags : Array[String]
   mut pending : Bool
-  mut timeout_sec : Int?
+  mut timeout_sec : Int32?
   batch_key : String
 }
 
@@ -55,7 +55,7 @@ pub(all) suberror ShimError {
 }
 
 ///|
-pub impl Show for ShimError with output(self, logger) {
+pub impl Show for ShimError with fn output(self, logger) {
   let ShimError(msg) = self
   logger.write_string(msg)
 }
@@ -63,10 +63,7 @@ pub impl Show for ShimError with output(self, logger) {
 ///|
 /// Execute a native adapter shim command (Go `adaptershim.Run`). Returns the
 /// process exit code; the caller's `main` exits with it.
-pub async fn run(
-  kind : String,
-  args : ArrayView[String],
-) -> Int raise {
+pub async fn run(kind : String, args : ArrayView[String]) -> Int32 {
   if args.length() == 0 {
     raise ShimError("usage: pkspec-adapter-\{kind} <discover|run|coverage>")
   }

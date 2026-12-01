@@ -495,7 +495,7 @@ pkf run conformance        # candidate vs frozen goldens (71/71 strict)
 pkf run preflight          # pre-commit gate (check/test + pkl + action-lint)
 ```
 
-pkspec is implemented in MoonBit at the repo root ([`src/`](./src), `moon.mod.json`);
+pkspec is implemented in MoonBit at the repo root ([`src/`](./src), `moon.mod`);
 `nix develop` includes the MoonBit toolchain and the native `pkl` CLI.
 To create the release tags locally (no push):
 

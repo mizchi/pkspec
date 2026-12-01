@@ -134,7 +134,9 @@ async fn probe_doctor_version(
     return ("", false)
   }
   let (code, out_data, err_data) = match
-    (try? @process.collect_output(path, version_args[:])) {
+    (Ok(@process.collect_output(path, version_args[:])) catch {
+      error => Err(error)
+    }) {
     Ok(t) => t
     Err(_) => return ("", false)
   }
@@ -196,7 +198,7 @@ async fn run_doctor_check(c : DoctorCheck) -> DoctorResult {
           notes: "version probe failed (tool present but `--version` returned no usable output)",
         }
       } else {
-        DoctorResult::{ check: c, path, version, level: LevelOK, notes: "" }
+        DoctorResult::{ check: c, path, version, level: LevelOK, notes: "", }
       }
     }
   }
@@ -205,7 +207,7 @@ async fn run_doctor_check(c : DoctorCheck) -> DoctorResult {
 ///|
 /// Rank for the doctor sort (Go `doctorLevelRank`): missing-required 4,
 /// missing-optional 3, warn 2, info 1, ok 0.
-fn doctor_level_rank(l : DoctorLevel, required : Bool) -> Int {
+fn doctor_level_rank(l : DoctorLevel, required : Bool) -> Int32 {
   match l {
     LevelMissing => if required { 4 } else { 3 }
     LevelWarn => 2
@@ -322,7 +324,9 @@ fn write_doctor_json(results : Array[DoctorResult]) -> String {
     b.write_string("    {\n")
     b.write_string("      \"name\": \{json_str(r.check.name)},\n")
     b.write_string("      \"required\": \{r.check.required},\n")
-    b.write_string("      \"level\": \{json_str(doctor_level_label(r.level))},\n")
+    b.write_string(
+      "      \"level\": \{json_str(doctor_level_label(r.level))},\n",
+    )
     b.write_string("      \"path\": \{json_str(r.path)},\n")
     b.write_string("      \"version\": \{json_str(r.version)},\n")
     if r.notes != "" {
@@ -373,7 +377,7 @@ fn json_str(s : String) -> String {
 pub struct DoctorResultOut {
   stdout : String
   stderr : String
-  exit : Int
+  exit : Int32
 }
 
 ///|
@@ -401,6 +405,6 @@ async fn run_doctor(quiet : Bool, json_out : Bool) -> DoctorResultOut {
       exit: 1,
     }
   } else {
-    DoctorResultOut::{ stdout, stderr: "", exit: 0 }
+    DoctorResultOut::{ stdout, stderr: "", exit: 0, }
   }
 }

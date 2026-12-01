@@ -32,10 +32,12 @@ pub struct Scenario {
 }
 
 ///|
-suberror ScenarioError { ScenarioError(String) }
+suberror ScenarioError {
+  ScenarioError(String)
+}
 
 ///|
-impl Show for ScenarioError with output(self, logger) {
+impl Show for ScenarioError with fn output(self, logger) {
   let ScenarioError(msg) = self
   logger.write_string(msg)
 }
@@ -44,7 +46,7 @@ impl Show for ScenarioError with output(self, logger) {
 /// Evaluate the scenarios module at `path` (relative to cwd) and return the
 /// scenario list. Uses the embedded loader's amends-chain registration so
 /// scenarios.pkl's `amends "Conformance.pkl"` resolves in-process.
-pub async fn load_scenarios(path : String) -> Array[Scenario] raise {
+pub async fn load_scenarios(path : String) -> Array[Scenario] {
   // P0: scenarios.pkl is self-contained (no amends/imports), so a bare
   // AnalysisSession eval is enough. The full amends/package:///glob loader
   // lands in P1 when the real pkspec schemas (Test.pkl etc.) require it.
@@ -66,7 +68,7 @@ pub async fn load_scenarios(path : String) -> Array[Scenario] raise {
     }
   }
   let rendered = @pkl.render_value_as_json(value)
-  let root = try @json.parse(rendered) catch {
+  let root = @json.parse(rendered) catch {
     e => raise ScenarioError("decode scenarios json: \{e}")
   }
   let scenarios_json = match root {

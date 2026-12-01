@@ -48,7 +48,8 @@ async fn run_playwright_step(
   let step_workdir = resolve_dir_n(workdir, [t.workdir, step.workdir])
 
   // Write the embedded harness under `<workdir>/.pkspec/`.
-  let harness_path = match (try? write_playwright_harness(step_workdir)) {
+  let harness_path = match
+    (Ok(write_playwright_harness(step_workdir)) catch { error => Err(error) }) {
     Ok(p) => p
     Err(e) => {
       sr.outcome = Errored
@@ -63,7 +64,7 @@ async fn run_playwright_step(
     script_path = join_dir(step_workdir, script_path)
   }
   if not(@xfs.exists(script_path)) {
-    ignore(try? @xfs.remove(harness_path))
+    ignore(Ok(@xfs.remove(harness_path)) catch { error => Err(error) })
     sr.outcome = Errored
     sr.reasons.push("playwright script not found: \{script_path}")
     return sr
@@ -95,7 +96,7 @@ async fn run_playwright_step(
     Some(ss) =>
       if not(refresh) {
         let baseline = screenshot_path(workdir, ss.name)
-        match (try? @xfs.read_file(baseline)) {
+        match (Ok(@xfs.read_file(baseline)) catch { error => Err(error) }) {
           Ok(data) =>
             cfg_obj["expectScreenshotBaseline"] = Json::string(
               base64_encode(data.binary()),
@@ -110,16 +111,20 @@ async fn run_playwright_step(
   // Spawn `node <harness>` with the config on stdin. mergeEnv carries the
   // inherited PATH whitelist + the env layers, matching Go's cmd.Env.
   let proc_env = merge_env([env_map])
-  let spawn = try? pw_run_capture_stdin(
-    "node",
-    [harness_path],
-    cfg_json,
-    extra_env=proc_env,
-    inherit_env=false,
-    cwd=step_workdir,
-  )
+  let spawn = Ok(
+    pw_run_capture_stdin(
+      "node",
+      [harness_path],
+      cfg_json,
+      extra_env=proc_env,
+      inherit_env=false,
+      cwd=step_workdir,
+    ),
+  ) catch {
+    error => Err(error)
+  }
   // Best-effort harness cleanup (Go `defer os.Remove(harnessPath)`).
-  ignore(try? @xfs.remove(harness_path))
+  ignore(Ok(@xfs.remove(harness_path)) catch { error => Err(error) })
 
   let (exit, stdout, stderr) = match spawn {
     Ok(triple) => triple
@@ -150,7 +155,8 @@ async fn run_playwright_step(
   }
 
   // Parse the harness JSON response.
-  let resp = match (try? parse_harness_response(stdout)) {
+  let resp = match
+    (Ok(parse_harness_response(stdout)) catch { error => Err(error) }) {
     Ok(r) => r
     Err(_) => {
       sr.outcome = Errored
@@ -187,7 +193,10 @@ async fn run_playwright_step(
   // expectScreenshot.
   match pw.expect_screenshot {
     Some(ss) => {
-      let shot = match (try? base64_decode(resp.screenshot_base64)) {
+      let shot = match
+        (Ok(base64_decode(resp.screenshot_base64)) catch {
+          error => Err(error)
+        }) {
         Ok(b) => b
         Err(e) => {
           sr.outcome = Errored
@@ -196,7 +205,7 @@ async fn run_playwright_step(
         }
       }
       let diff_png = if resp.diff_png != "" {
-        match (try? base64_decode(resp.diff_png)) {
+        match (Ok(base64_decode(resp.diff_png)) catch { error => Err(error) }) {
           Ok(b) => b
           Err(_) => Bytes::new(0)
         }
@@ -204,8 +213,14 @@ async fn run_playwright_step(
         Bytes::new(0)
       }
       let (ok, reason) = check_screenshot(
-        ss, shot, resp.diff_pct, diff_png, resp.diff_error,
-        resp.diff_size_mismatch, workdir, refresh,
+        ss,
+        shot,
+        resp.diff_pct,
+        diff_png,
+        resp.diff_error,
+        resp.diff_size_mismatch,
+        workdir,
+        refresh,
       )
       if not(ok) {
         sr.outcome = Failed
@@ -251,8 +266,12 @@ async fn run_playwright_step(
       let actual = join_newline(resp.console)
       match
         check_inline(
-          block, "inlineConsoleLog", step.inline_console_log, actual,
-          source_path, update_inline,
+          block,
+          "inlineConsoleLog",
+          step.inline_console_log,
+          actual,
+          source_path,
+          update_inline,
         ) {
         Some(r) => {
           sr.outcome = Failed
@@ -286,10 +305,10 @@ priv struct HarnessResponse {
 
 ///|
 priv struct ScreenshotSizeMismatch {
-  baseline_w : Int
-  baseline_h : Int
-  actual_w : Int
-  actual_h : Int
+  baseline_w : Int32
+  baseline_h : Int32
+  actual_w : Int32
+  actual_h : Int32
 }
 
 ///|
@@ -361,7 +380,7 @@ fn json_str_of(j : Json?) -> String {
 }
 
 ///|
-fn json_int_of(j : Json?) -> Int {
+fn json_int_of(j : Json?) -> Int32 {
   match j {
     Some(Number(x, ..)) => x.to_int()
     _ => 0
@@ -393,17 +412,17 @@ async fn check_screenshot(
 ) -> (Bool, String) {
   let path = screenshot_path(workdir, s.name)
   if refresh {
-    match (try? write_png(path, actual)) {
+    match (Ok(write_png(path, actual)) catch { error => Err(error) }) {
       Err(e) => return (false, "screenshot refresh: \{e}")
       Ok(_) => return (true, "")
     }
   }
-  let existing = try? @xfs.read_file(path)
+  let existing = Ok(@xfs.read_file(path)) catch { error => Err(error) }
   match existing {
     Err(_) => {
       // Treat any read failure as "not found" (Go branches on os.ErrNotExist;
       // the only failure mode here is a missing file).
-      match (try? write_png(path, actual)) {
+      match (Ok(write_png(path, actual)) catch { error => Err(error) }) {
         Err(e) =>
           return (
             false,
@@ -425,11 +444,19 @@ async fn check_screenshot(
             (true, "")
           } else {
             let actual_path = path + ".actual"
-            ignore(try? write_bytes(actual_path, actual))
+            ignore(
+              Ok(write_bytes(actual_path, actual)) catch {
+                error => Err(error)
+              },
+            )
             let mut diff_path = ""
             if diff_png.length() > 0 {
               diff_path = path + ".diff"
-              ignore(try? write_bytes(diff_path, diff_png))
+              ignore(
+                Ok(write_bytes(diff_path, diff_png)) catch {
+                  error => Err(error)
+                },
+              )
             }
             let hint = if diff_path != "" {
               ", diff visualisation at \{diff_path}"
@@ -452,7 +479,11 @@ async fn check_screenshot(
             (true, "")
           } else {
             let actual_path = path + ".actual"
-            ignore(try? write_bytes(actual_path, actual))
+            ignore(
+              Ok(write_bytes(actual_path, actual)) catch {
+                error => Err(error)
+              },
+            )
             let diff_hint = if diff_error != "" {
               "; pixel diff unavailable: \{diff_error}"
             } else {
@@ -471,7 +502,10 @@ async fn check_screenshot(
 ///|
 /// Evaluate a `ConsoleAssertion` against the collected entries (Go
 /// `checkConsole`). "" on pass, a one-line reason on the first violation.
-fn check_console(c : @model.ConsoleAssertion, entries : Array[String]) -> String {
+fn check_console(
+  c : @model.ConsoleAssertion,
+  entries : Array[String],
+) -> String {
   for needle in c.contains_all {
     if not(any_contains(entries, needle)) {
       return "console: expected substring \{go_quote(needle)} missing from \{entries.length()} entry/entries"
@@ -497,7 +531,10 @@ fn any_contains(haystacks : Array[String], needle : String) -> Bool {
 }
 
 ///|
-fn first_contains(haystacks : Array[String], needle : String) -> (Int, String) {
+fn first_contains(
+  haystacks : Array[String],
+  needle : String,
+) -> (Int32, String) {
   for i, h in haystacks {
     if str_contains(h, needle) {
       return (i, h)
@@ -569,12 +606,12 @@ fn format_pct(v : Double) -> String {
 
 ///|
 /// Write a PNG, creating the parent dir (Go `writePNG`: MkdirAll + WriteFile).
-async fn write_png(path : String, body : Bytes) -> Unit raise {
+async fn write_png(path : String, body : Bytes) -> Unit {
   write_bytes(path, body)
 }
 
 ///|
-async fn write_bytes(path : String, body : Bytes) -> Unit raise {
+async fn write_bytes(path : String, body : Bytes) -> Unit {
   let dir = pw_parent_of(path)
   if dir != "" && not(@xfs.exists(dir)) {
     @xfs.mkdir(dir, recursive=true)
@@ -604,7 +641,7 @@ fn pw_parent_of(path : String) -> String {
 /// a `playwright-harness-*.mjs` pattern). A monotonic counter + the process
 /// time stands in for the random suffix so parallel playwright steps don't
 /// collide.
-async fn write_playwright_harness(workdir : String) -> String raise {
+async fn write_playwright_harness(workdir : String) -> String {
   let dir = join_dir(workdir, ".pkspec")
   if not(@xfs.exists(dir)) {
     @xfs.mkdir(dir, recursive=true)
@@ -619,7 +656,7 @@ async fn write_playwright_harness(workdir : String) -> String raise {
 /// Monotonic suffix source for the per-step harness file name. Combines a
 /// process-lifetime counter with `@async.now()` so concurrent steps and
 /// repeated runs never collide.
-let harness_counter : Ref[Int] = Ref::new(0)
+let harness_counter : Ref[Int32] = Ref::new(0)
 
 ///|
 fn next_harness_suffix() -> String {
@@ -644,13 +681,17 @@ async fn pw_run_capture_stdin(
   extra_env? : Map[String, String],
   inherit_env~ : Bool = true,
   cwd? : String,
-) -> (Int, String, String) raise {
+) -> (Int32, String, String) {
   let tmp = @xfs.tmpdir(prefix="pkspec-pw-")
   let in_path = tmp + "/stdin"
   let out_path = tmp + "/stdout"
   let err_path = tmp + "/stderr"
   let result = try {
-    @xfs.write_file(in_path, @utf8.encode(stdin_data[:]), create_mode=CreateOrTruncate)
+    @xfs.write_file(
+      in_path,
+      @utf8.encode(stdin_data[:]),
+      create_mode=CreateOrTruncate,
+    )
     let stdout_sink = @process.redirect_to_file(
       out_path,
       create_mode=CreateOrTruncate,
@@ -683,30 +724,34 @@ async fn pw_run_capture_stdin(
           stderr=stderr_sink,
         )
     }
-    let so = match (try? @xfs.read_file(out_path)) {
+    let so = match
+      (Ok(@xfs.read_file(out_path)) catch { error => Err(error) }) {
       Ok(d) => bytes_to_string(d.binary())
       Err(_) => ""
     }
-    let se = match (try? @xfs.read_file(err_path)) {
+    let se = match
+      (Ok(@xfs.read_file(err_path)) catch { error => Err(error) }) {
       Ok(d) => bytes_to_string(d.binary())
       Err(_) => ""
     }
     (exit, so, se)
   } catch {
     e => {
-      let _ = try? @xfs.rmdir(tmp, recursive=true)
+      let _ = Ok(@xfs.rmdir(tmp, recursive=true)) catch { error => Err(error) }
       raise e
     }
   }
-  let _ = try? @xfs.rmdir(tmp, recursive=true)
+  let _ = Ok(@xfs.rmdir(tmp, recursive=true)) catch { error => Err(error) }
   result
 }
 
 ///|
-priv suberror PlaywrightError { PlaywrightError(String) }
+priv suberror PlaywrightError {
+  PlaywrightError(String)
+}
 
 ///|
-impl Show for PlaywrightError with output(self, logger) {
+impl Show for PlaywrightError with fn output(self, logger) {
   let PlaywrightError(msg) = self
   logger.write_string(msg)
 }

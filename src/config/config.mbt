@@ -15,10 +15,12 @@
 /// `mizchi/pkspec/src/config.ConfigError.ConfigError` repr) so a load/eval
 /// failure routed through `err_message` -> `e.to_string()` prints a clean
 /// `pkspec: <message>` like the Go oracle, instead of leaking the type path.
-pub suberror ConfigError { ConfigError(String) }
+pub suberror ConfigError {
+  ConfigError(String)
+}
 
 ///|
-impl Show for ConfigError with output(self, logger) {
+impl Show for ConfigError with fn output(self, logger) {
   let ConfigError(msg) = self
   logger.write_string(msg)
 }
@@ -28,10 +30,10 @@ impl Show for ConfigError with output(self, logger) {
 /// `amends`/`import`/glob/package:// all resolve in-process) and return its
 /// rendered value as a parsed `@json.Json` tree.
 ///
-/// - On `@pkl.EvalOk(v)`: returns `@json.parse(@pkl.render_value_as_json(v))`.
+/// - On `@pkl.EvalOk(v)`: returns `@json.parse(@pkl.render_value_as_json(@pkl.extract_output_value(v)))`.
 /// - On `@pkl.EvalError(errs)`: raises `ConfigError` with the joined diagnostics.
 /// - `@loader.LoaderError` (and JSON parse failures) propagate via `raise`.
-pub async fn eval_module_to_json(path : String) -> Json raise {
+pub async fn eval_module_to_json(path : String) -> Json {
   let value = match @loader.eval_module_path(path) {
     @pkl.EvalOk(v) => v
     @pkl.EvalError(errs) => {
@@ -42,7 +44,7 @@ pub async fn eval_module_to_json(path : String) -> Json raise {
       raise ConfigError("pkl eval \{path}: " + join_messages(msgs, "; "))
     }
   }
-  @json.parse(@pkl.render_value_as_json(value))
+  @json.parse(@pkl.render_value_as_json(@pkl.extract_output_value(value)))
 }
 
 ///|

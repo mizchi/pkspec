@@ -97,7 +97,7 @@ async test "evaluate_ai: judge exit 0 -> pass, writes snapshot, cache hit on rer
   let v3 = evaluate_ai(a, "hello world", dir, true)
   assert_true(v3.pass)
   assert_false(v3.from_cache)
-  (try? @xfs.rmdir(dir, recursive=true)) |> ignore
+  (Ok(@xfs.rmdir(dir, recursive=true)) catch { error => Err(error) }) |> ignore
 }
 
 ///|
@@ -110,5 +110,5 @@ async test "evaluate_ai: judge exit 1 -> fail, explanation from stderr fallback"
   assert_eq(v.err, "")
   assert_false(v.pass)
   assert_eq(trim_space(v.explanation), "nope")
-  (try? @xfs.rmdir(dir, recursive=true)) |> ignore
+  (Ok(@xfs.rmdir(dir, recursive=true)) catch { error => Err(error) }) |> ignore
 }

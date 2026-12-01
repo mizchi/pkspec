@@ -16,14 +16,15 @@ async test "run_capture: grandchild holding stdout does not hang" {
   // `sleep 5 &` backgrounds a grandchild that inherits the child's stdout; the
   // cat must read EOF immediately; the child prints + exits immediately. A pipe-capture runner would wait for the
   // grandchild to close stdout (5s); the file-redirect runner returns now.
-  let (exit, stdout, _) = run_capture("bash", [
-    "-c", "cat; sleep 5 & echo done",
-  ])
+  let (exit, stdout, _) = run_capture("bash", ["-c", "cat; sleep 5 & echo done"])
   inspect(exit, content="0")
-  inspect(stdout, content=(
-    #|done
-    #|
-  ))
+  inspect(
+    stdout,
+    content=(
+      #|done
+      #|
+    ),
+  )
 }
 
 ///|
@@ -68,16 +69,22 @@ test "encode_case: pending true, minimal fields" {
     batch_key: "",
   }
   // pending=true is emitted; empty maps/slices and "" batchKey are omitted.
-  inspect(encode_case(c), content=(
-    #|{"id":"x::a","pending":true}
-  ))
+  inspect(
+    encode_case(c),
+    content=(
+      #|{"id":"x::a","pending":true}
+    ),
+  )
 }
 
 ///|
 test "json_str: HTML escaping matches Go encoding/json default" {
-  inspect(json_str("a<b>&c"), content=(
-    #|"a\u003cb\u003e\u0026c"
-  ))
+  inspect(
+    json_str("a<b>&c"),
+    content=(
+      #|"a\u003cb\u003e\u0026c"
+    ),
+  )
 }
 
 ///|
@@ -193,9 +200,12 @@ test "is_go_test_name: only Test/Benchmark/Fuzz/Example prefixes" {
 
 ///|
 test "regexp_quote_meta: escapes regexp metacharacters" {
-  inspect(regexp_quote_meta("a.b+c"), content=(
-    #|a\.b\+c
-  ))
+  inspect(
+    regexp_quote_meta("a.b+c"),
+    content=(
+      #|a\.b\+c
+    ),
+  )
 }
 
 ///|

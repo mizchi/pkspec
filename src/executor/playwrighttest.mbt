@@ -39,7 +39,10 @@ async fn run_playwright_test_step(
   }
   let step_workdir = resolve_dir_n(workdir, [t.workdir, step.workdir])
 
-  let junit_dir = match (try? @xfs.tmpdir(prefix="pkspec-pwtest-junit-")) {
+  let junit_dir = match
+    (Ok(@xfs.tmpdir(prefix="pkspec-pwtest-junit-")) catch {
+      error => Err(error)
+    }) {
     Ok(d) => d
     Err(e) => {
       sr.outcome = Errored
@@ -100,13 +103,17 @@ async fn run_playwright_test_step(
   env_map["PLAYWRIGHT_JUNIT_OUTPUT_NAME"] = junit_path
   let proc_env = merge_env([env_map])
 
-  let spawn = try? run_capture_pw(
-    "npx",
-    args[:],
-    extra_env=proc_env,
-    inherit_env=false,
-    cwd=step_workdir,
-  )
+  let spawn = Ok(
+    run_capture_pw(
+      "npx",
+      args[:],
+      extra_env=proc_env,
+      inherit_env=false,
+      cwd=step_workdir,
+    ),
+  ) catch {
+    error => Err(error)
+  }
   let (run_ok, stderr) = match spawn {
     Ok((exit, so, se)) => {
       sr.stdout = so
@@ -124,20 +131,27 @@ async fn run_playwright_test_step(
   // playwright-test exits non-zero on test failures; the JUnit XML is the
   // authoritative record. Only treat exec-level failures as Errored when the
   // XML wasn't produced at all.
-  let suites = match (try? load_playwright_test_junit(junit_path)) {
+  let suites = match
+    (Ok(load_playwright_test_junit(junit_path)) catch { error => Err(error) }) {
     Ok(s) => {
-      let _ = try? @xfs.rmdir(junit_dir, recursive=true)
+      let _ = Ok(@xfs.rmdir(junit_dir, recursive=true)) catch {
+        error => Err(error)
+      }
       s
     }
     Err(parse_err) => {
-      let _ = try? @xfs.rmdir(junit_dir, recursive=true)
+      let _ = Ok(@xfs.rmdir(junit_dir, recursive=true)) catch {
+        error => Err(error)
+      }
       sr.outcome = Errored
       let mut reason = "playwright-test: \{parse_err}"
       if not(run_ok) {
         reason = "playwright-test failed to produce JUnit XML: \{parse_err}; cmd exit: exit status 1"
       }
       if stderr != "" {
-        reason = reason + "\nstderr (truncated):\n" + truncate_stderr(stderr, 800)
+        reason = reason +
+          "\nstderr (truncated):\n" +
+          truncate_stderr(stderr, 800)
       }
       sr.reasons.push(reason)
       return sr
@@ -180,7 +194,7 @@ async fn run_capture_pw(
   extra_env? : Map[String, String],
   inherit_env~ : Bool = true,
   cwd? : String,
-) -> (Int, String, String) raise {
+) -> (Int32, String, String) {
   let tmp = @xfs.tmpdir(prefix="pkspec-pwt-")
   let out_path = tmp + "/stdout"
   let err_path = tmp + "/stderr"
@@ -217,22 +231,24 @@ async fn run_capture_pw(
           stderr=stderr_sink,
         )
     }
-    let so = match (try? @xfs.read_file(out_path)) {
+    let so = match
+      (Ok(@xfs.read_file(out_path)) catch { error => Err(error) }) {
       Ok(d) => bytes_to_string(d.binary())
       Err(_) => ""
     }
-    let se = match (try? @xfs.read_file(err_path)) {
+    let se = match
+      (Ok(@xfs.read_file(err_path)) catch { error => Err(error) }) {
       Ok(d) => bytes_to_string(d.binary())
       Err(_) => ""
     }
     (exit, so, se)
   } catch {
     e => {
-      let _ = try? @xfs.rmdir(tmp, recursive=true)
+      let _ = Ok(@xfs.rmdir(tmp, recursive=true)) catch { error => Err(error) }
       raise e
     }
   }
-  let _ = try? @xfs.rmdir(tmp, recursive=true)
+  let _ = Ok(@xfs.rmdir(tmp, recursive=true)) catch { error => Err(error) }
   result
 }
 
@@ -258,8 +274,8 @@ priv struct PwSuite {
 /// a `<testsuites>` root with `<testsuite>` children, or a single `<testsuite>`
 /// root. Raises with Go's read/parse error wording on a missing / malformed
 /// file (the caller maps that to the Errored step).
-async fn load_playwright_test_junit(path : String) -> Array[PwSuite] raise {
-  let body = match (try? @xfs.read_file(path)) {
+async fn load_playwright_test_junit(path : String) -> Array[PwSuite] {
+  let body = match (Ok(@xfs.read_file(path)) catch { error => Err(error) }) {
     Ok(d) => bytes_to_string(d.binary())
     Err(_) =>
       raise PlaywrightTestError(
@@ -276,11 +292,11 @@ async fn load_playwright_test_junit(path : String) -> Array[PwSuite] raise {
 ///|
 /// The aggregate tally over every inner test (Go `pwAggregate`).
 priv struct PwAggregate {
-  mut total_tests : Int
-  mut passed : Int
-  mut failed : Int
-  mut errored : Int
-  mut skipped : Int
+  mut total_tests : Int32
+  mut passed : Int32
+  mut failed : Int32
+  mut errored : Int32
+  mut skipped : Int32
   reasons : Array[String]
 }
 
@@ -359,7 +375,7 @@ fn one_line(s : String) -> String {
 ///|
 /// Truncate to `n` bytes + a notice (Go `truncateStderr`). Length is measured
 /// in runes here (the conformance net never byte-gates this volatile stderr).
-fn truncate_stderr(s : String, n : Int) -> String {
+fn truncate_stderr(s : String, n : Int32) -> String {
   let chars = s.to_array()
   if chars.length() <= n {
     s
@@ -370,7 +386,7 @@ fn truncate_stderr(s : String, n : Int) -> String {
 
 ///|
 /// Last index of `sub` in `s` (Go `strings.LastIndex`), in CHAR offsets.
-fn last_index_str(s : String, sub : String) -> Int? {
+fn last_index_str(s : String, sub : String) -> Int32? {
   let sa = s.to_array()
   let na = sub.to_array()
   if na.length() == 0 {
@@ -394,10 +410,12 @@ fn last_index_str(s : String, sub : String) -> Int? {
 }
 
 ///|
-priv suberror PlaywrightTestError { PlaywrightTestError(String) }
+priv suberror PlaywrightTestError {
+  PlaywrightTestError(String)
+}
 
 ///|
-impl Show for PlaywrightTestError with output(self, logger) {
+impl Show for PlaywrightTestError with fn output(self, logger) {
   let PlaywrightTestError(msg) = self
   logger.write_string(msg)
 }

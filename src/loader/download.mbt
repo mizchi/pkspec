@@ -103,7 +103,7 @@ fn extract_package_zip_url(body : String) -> String? {
 /// Pluck `packageZipChecksums.sha256` from the metadata JSON body via the JSON
 /// parser (matches the reference). `None` when absent or malformed.
 fn extract_package_zip_sha256(body : String) -> String? {
-  let parsed = try? @json.parse(body[:])
+  let parsed = Ok(@json.parse(body[:])) catch { error => Err(error) }
   match parsed {
     Ok(Object(top)) =>
       match top.get("packageZipChecksums") {
@@ -126,7 +126,10 @@ fn extract_package_zip_sha256(body : String) -> String? {
 ///
 /// The cache root honours `PKL_MBT_PACKAGE_CACHE` (then `XDG_CACHE_HOME`, then
 /// `HOME`) via `loader.mbt`'s `package_cache_root()` / `resolve_package_uri_to_file`.
-async fn download_package_uri_to_cache(uri : String) -> Unit raise LoaderError {
+async fn download_package_uri_to_cache(
+  uri : String,
+  cache_root~ : String = package_cache_root(),
+) -> Unit raise LoaderError {
   // The extraction target must be the `.../package` DIR, so resolve against the
   // fragment-stripped URI: a `#/file` fragment would otherwise make
   // `resolve_package_uri_to_file` return a FILE path and we'd extract the whole
@@ -136,7 +139,8 @@ async fn download_package_uri_to_cache(uri : String) -> Unit raise LoaderError {
     Some(idx) => uri[0:idx].to_owned()
     None => uri
   }
-  let package_dir = match resolve_package_uri_to_file(uri_no_fragment) {
+  let package_dir = match
+    resolve_package_uri_to_file(uri_no_fragment, cache_root~) {
     Some(p) => p
     None => raise LoaderError("malformed package URI: \{uri}")
   }
@@ -144,7 +148,7 @@ async fn download_package_uri_to_cache(uri : String) -> Unit raise LoaderError {
     Some(url) => url
     None => raise LoaderError("malformed package URI: \{uri}")
   }
-  let metadata_fetched = try fetch_uri(metadata_url) catch {
+  let metadata_fetched = fetch_uri(metadata_url) catch {
     _ => raise LoaderError("metadata fetch failed: \{metadata_url}")
   }
   let metadata = match metadata_fetched {
@@ -159,7 +163,7 @@ async fn download_package_uri_to_cache(uri : String) -> Unit raise LoaderError {
     Some(value) => value
     None => raise LoaderError("metadata is missing packageZipChecksums.sha256")
   }
-  let fetched = try fetch_uri_bytes(zip_url) catch {
+  let fetched = fetch_uri_bytes(zip_url) catch {
     _ => raise LoaderError("zip fetch failed: \{zip_url}")
   }
   let zip_bytes = match fetched {

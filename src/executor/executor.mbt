@@ -20,16 +20,16 @@ pub struct Defaults {
 ///|
 pub fn Defaults::new(
   shell~ : String = "",
-  env? : Map[String, String] = Map::new(),
+  env~ : Map[String, String] = Map::new(),
 ) -> Defaults {
-  Defaults::{ shell, env }
+  Defaults::{ shell, env, }
 }
 
 ///|
 /// Build the executor's env-defaults from the decoded plan defaults (Go's
 /// `*config.Defaults`). Shares the `env` map by reference (read-only here).
 pub fn Defaults::from_model(d : @model.Defaults) -> Defaults {
-  Defaults::{ shell: d.shell, env: d.env }
+  Defaults::{ shell: d.shell, env: d.env, }
 }
 
 ///|
@@ -114,10 +114,10 @@ pub async fn run_cmd(
   defaults : Defaults,
   workdir : String,
   spec_ref : Array[String],
-  extra_env? : Map[String, String] = Map::new(),
-  refresh_snapshots? : Bool = false,
-  source_path? : String = "",
-  update_inline? : Bool = false,
+  extra_env~ : Map[String, String] = Map::new(),
+  refresh_snapshots~ : Bool = false,
+  source_path~ : String = "",
+  update_inline~ : Bool = false,
 ) -> Result {
   let res = Result::{
     name,
@@ -148,20 +148,24 @@ pub async fn run_cmd(
   // inbound hook/run state (extraEnv). Later layers win.
   let env = merge_env([defaults.env, t.env, extra_env])
   let dir = resolve_dir(workdir, t.workdir)
-  let start = @async.now()
+  let start = @bench.monotonic_clock_start()
   // Spawn `<shell> -c <cmd>` and capture exit/stdout/stderr, mirroring Go's
   // exec.CommandContext(ctx, shell, "-c", cmd). inherit_env=false because
   // `env` already carries the merged whitelist + layers (Go sets cmd.Env to
   // the full merged slice). A spawn failure (e.g. shell not found) maps to
   // Errored "could not start", like Go's StartErr branch.
-  let spawn = try? @process.collect_output(
-    shell,
-    ["-c", cmd],
-    extra_env=env,
-    inherit_env=false,
-    cwd=dir,
-  )
-  res.duration_ms = @async.now() - start
+  let spawn = Ok(
+    @process.collect_output(
+      shell,
+      ["-c", cmd],
+      extra_env=env,
+      inherit_env=false,
+      cwd=dir,
+    ),
+  ) catch {
+    error => Err(error)
+  }
+  res.duration_ms = elapsed_ms(start)
   match spawn {
     Err(e) => {
       res.outcome = Errored
@@ -181,20 +185,22 @@ pub async fn run_cmd(
           "expected exit code \{t.expect_exit_code}, got \{exit}",
         )
       }
-      for r in assert_shell_stream("stdout", stdout, StreamAssertions::{
-        exact: t.expect_stdout,
-        contains: t.expect_stdout_contains,
-        matches: t.expect_stdout_matches,
-        json_path: t.expect_stdout_json_path,
-      }) {
+      for
+        r in assert_shell_stream("stdout", stdout, StreamAssertions::{
+          exact: t.expect_stdout,
+          contains: t.expect_stdout_contains,
+          matches: t.expect_stdout_matches,
+          json_path: t.expect_stdout_json_path,
+        }) {
         res.reasons.push(r)
       }
-      for r in assert_shell_stream("stderr", stderr, StreamAssertions::{
-        exact: t.expect_stderr,
-        contains: t.expect_stderr_contains,
-        matches: t.expect_stderr_matches,
-        json_path: t.expect_stderr_json_path,
-      }) {
+      for
+        r in assert_shell_stream("stderr", stderr, StreamAssertions::{
+          exact: t.expect_stderr,
+          contains: t.expect_stderr_contains,
+          matches: t.expect_stderr_matches,
+          json_path: t.expect_stderr_json_path,
+        }) {
         res.reasons.push(r)
       }
       // Reference snapshots (Go's checkSnapshot, prefixed "stdout " / "stderr ").
@@ -220,7 +226,11 @@ pub async fn run_cmd(
       }
       match
         check_inline(
-          name, "inlineStdout", t.inline_stdout, stdout, source_path,
+          name,
+          "inlineStdout",
+          t.inline_stdout,
+          stdout,
+          source_path,
           update_inline,
         ) {
         Some(r) => res.reasons.push(r)
@@ -228,7 +238,11 @@ pub async fn run_cmd(
       }
       match
         check_inline(
-          name, "inlineStderr", t.inline_stderr, stderr, source_path,
+          name,
+          "inlineStderr",
+          t.inline_stderr,
+          stderr,
+          source_path,
           update_inline,
         ) {
         Some(r) => res.reasons.push(r)
@@ -253,13 +267,20 @@ pub async fn run_cmd_into(
   defaults : Defaults,
   workdir : String,
   extra_env : Map[String, String],
-  refresh_snapshots? : Bool = false,
-  source_path? : String = "",
-  update_inline? : Bool = false,
+  refresh_snapshots~ : Bool = false,
+  source_path~ : String = "",
+  update_inline~ : Bool = false,
 ) -> Unit {
   let r = run_cmd(
-    name, t, defaults, workdir, t.spec_ref, extra_env~, refresh_snapshots~,
-    source_path~, update_inline~,
+    name,
+    t,
+    defaults,
+    workdir,
+    t.spec_ref,
+    extra_env~,
+    refresh_snapshots~,
+    source_path~,
+    update_inline~,
   )
   res.outcome = r.outcome
   for rr in r.reasons {
@@ -294,7 +315,10 @@ async fn check_inline(
       if want == actual {
         None
       } else if update_inline {
-        match (try? rewrite_inline(source_path, block_name, field_name, actual)) {
+        match
+          (Ok(rewrite_inline(source_path, block_name, field_name, actual)) catch {
+            error => Err(error)
+          }) {
           Err(e) => Some("\{field_name} update failed: \{e}")
           Ok(_) => {
             // Byte count is Go's `len(value)` = the UTF-8 byte length.
@@ -316,4 +340,9 @@ async fn check_inline(
 /// runner). Mirrors the conformance harness's `bytes_to_string`.
 fn bytes_to_string(b : Bytes) -> String {
   @utf8.decode_lossy(b[:])
+}
+
+///|
+fn elapsed_ms(start : @bench.Timestamp) -> Int64 {
+  (@bench.monotonic_clock_end(start) / 1000.0).to_int64()
 }

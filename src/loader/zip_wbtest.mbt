@@ -9,13 +9,13 @@
 //   "b.txt"     = "BBBB"  deflate (method 8)
 
 ///|
-fn push_u16_le(buf : Array[Byte], v : Int) -> Unit {
+fn push_u16_le(buf : Array[Byte], v : Int32) -> Unit {
   buf.push((v & 0xff).to_byte())
   buf.push(((v >> 8) & 0xff).to_byte())
 }
 
 ///|
-fn push_u32_le(buf : Array[Byte], v : Int) -> Unit {
+fn push_u32_le(buf : Array[Byte], v : Int32) -> Unit {
   buf.push((v & 0xff).to_byte())
   buf.push(((v >> 8) & 0xff).to_byte())
   buf.push(((v >> 16) & 0xff).to_byte())
@@ -40,7 +40,7 @@ fn push_str(buf : Array[Byte], s : String) -> Unit {
 ///|
 struct FixtureEntry {
   name : String
-  compression : Int
+  compression : Int32
   uncompressed : Bytes
   compressed : Bytes
 }
@@ -65,7 +65,7 @@ fn build_fixture_zip() -> Bytes {
   ]
   let body : Array[Byte] = []
   // local offsets per entry, captured as we lay out local headers
-  let local_offsets : Array[Int] = []
+  let local_offsets : Array[Int32] = []
   for e in entries {
     local_offsets.push(body.length())
     push_u32_le(body, 0x04034b50) // local file header signature

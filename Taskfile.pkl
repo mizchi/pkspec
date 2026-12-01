@@ -1,7 +1,7 @@
 amends "package://pkg.pkl-lang.org/github.com/mizchi/pkfire/pkfire@0.9.0#/Taskfile.pkl"
 
 /// Released version. Drives the `tag` task (pkspec@<ver> + v<ver>).
-/// Keep in lockstep with moon.mod.json + the
+/// Keep in lockstep with moon.mod + the
 /// pkspec_version() constant in src/cmd/pkspec/main.mbt.
 local releaseVersion = "0.4.2"
 
@@ -10,7 +10,9 @@ local sources: Listing<String> = new {
   "src/**/*.mbt"
   "src/**/*.c"
   "src/**/moon.pkg"
-  "moon.mod.json"
+  "moon.mod"
+  "moon.work"
+  "conformance/moon.mod"
 }
 
 local schemaSources: Listing<String> = new {
@@ -19,7 +21,7 @@ local schemaSources: Listing<String> = new {
 }
 
 /// Path to the native release pkspec CLI the MoonBit toolchain emits.
-local pkspecBin: String = "_build/native/release/build/src/cmd/pkspec/pkspec.exe"
+local pkspecBin: String = "_build/native/release/build/mizchi/pkspec/src/cmd/pkspec/pkspec.exe"
 
 local default: Task = new {
   name = "default"
@@ -39,11 +41,11 @@ local build: Task = new {
   inputs = sources
   outputs {
     pkspecBin
-    "_build/native/release/build/src/cmd/pkspec-adapter-vitest/pkspec-adapter-vitest.exe"
-    "_build/native/release/build/src/cmd/pkspec-adapter-playwright/pkspec-adapter-playwright.exe"
-    "_build/native/release/build/src/cmd/pkspec-adapter-node-test/pkspec-adapter-node-test.exe"
-    "_build/native/release/build/src/cmd/pkspec-adapter-go-test/pkspec-adapter-go-test.exe"
-    "_build/native/release/build/src/cmd/pkspec-adapter-moon-test/pkspec-adapter-moon-test.exe"
+    "_build/native/release/build/mizchi/pkspec/src/cmd/pkspec-adapter-vitest/pkspec-adapter-vitest.exe"
+    "_build/native/release/build/mizchi/pkspec/src/cmd/pkspec-adapter-playwright/pkspec-adapter-playwright.exe"
+    "_build/native/release/build/mizchi/pkspec/src/cmd/pkspec-adapter-node-test/pkspec-adapter-node-test.exe"
+    "_build/native/release/build/mizchi/pkspec/src/cmd/pkspec-adapter-go-test/pkspec-adapter-go-test.exe"
+    "_build/native/release/build/mizchi/pkspec/src/cmd/pkspec-adapter-moon-test/pkspec-adapter-moon-test.exe"
   }
 }
 
@@ -90,7 +92,7 @@ local conformance: Task = new {
   cmd =
     #"""
     set -euo pipefail
-    build="$PWD/_build/native/release/build/src/cmd"
+    build="$PWD/_build/native/release/build/mizchi/pkspec/src/cmd"
     shimbin="$PWD/.shim-bin"
     mkdir -p "$shimbin"
     for k in go-test moon-test node-test vitest playwright; do

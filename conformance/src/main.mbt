@@ -37,7 +37,7 @@ async fn main {
     }
   }
   let repo_root = parent_dir(cwd)
-  let scenarios = try load_scenarios("scenarios.pkl") catch {
+  let scenarios = load_scenarios("scenarios.pkl") catch {
     e => {
       println("conformance: load scenarios: \{e}")
       @sys.exit(2)
@@ -82,9 +82,9 @@ async fn main {
           let d = compare(s, g, res)
           if d == "" {
             pass = pass + 1
-            LedgerRow::{ id: s.id, command: cmd, status: "PASS", detail: "" }
+            LedgerRow::{ id: s.id, command: cmd, status: "PASS", detail: "", }
           } else {
-            LedgerRow::{ id: s.id, command: cmd, status: "RED", detail: d }
+            LedgerRow::{ id: s.id, command: cmd, status: "RED", detail: d, }
           }
         } catch {
           e =>
@@ -105,7 +105,7 @@ async fn main {
 }
 
 ///|
-fn print_ledger(rows : Array[LedgerRow], pass : Int) -> Unit {
+fn print_ledger(rows : Array[LedgerRow], pass : Int32) -> Unit {
   println("# Conformance Ledger (MoonBit runner)")
   println("")
   for r in rows {

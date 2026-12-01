@@ -163,7 +163,10 @@ fn resolve_root(sa : SpecArgs) -> String {
 }
 
 ///|
-suberror SpecCliError { SpecCliError(String) } derive(Debug)
+#derive(Debug)
+suberror SpecCliError {
+  SpecCliError(String)
+}
 
 ///|
 /// Render an error as the bare message Go prints after `pkspec: `. For a
@@ -194,7 +197,7 @@ async fn eprintln_pkspec(msg : String) -> Unit {
 async fn load_plans(
   sa : SpecArgs,
   no_input_msg~ : String = "spec needs at least one Test.pkl path (or use --discover, or place a SPEC.pkl at the repo root)",
-) -> Array[@model.Plan] raise {
+) -> Array[@model.Plan] {
   let positional : Array[String] = []
   for p in sa.paths {
     positional.push(p)
@@ -307,7 +310,7 @@ fn filter_plans_for_spec(
 /// SPEC.pkl, and direct specs/*.pkl modules — mirrors Go `discoverSpecFiles`.
 /// Hidden dirs and `node_modules` / pkspec schema dirs / a `pkl/` dir are
 /// pruned. The result is sorted lexicographically (Go `sort.Strings`).
-async fn discover_spec_files(root : String) -> Array[String] raise {
+async fn discover_spec_files(root : String) -> Array[String] {
   let out : Array[String] = []
   discover_walk(root, root, out)
   out.sort_by((a, b) => lex_cmp(a, b))
@@ -319,7 +322,7 @@ async fn discover_walk(
   root : String,
   dir : String,
   out : Array[String],
-) -> Unit raise {
+) -> Unit {
   if not(@xfs.exists(dir)) {
     return
   }
@@ -355,7 +358,7 @@ async fn discover_walk(
 ///|
 /// A directory is a pkspec schema dir when it carries all of Spec.pkl,
 /// Test.pkl and QuickCheck.pkl (Go `isPkspecSchemaDir`).
-async fn is_pkspec_schema_dir(path : String) -> Bool raise {
+async fn is_pkspec_schema_dir(path : String) -> Bool {
   @xfs.exists(path + "/Spec.pkl") &&
   @xfs.exists(path + "/Test.pkl") &&
   @xfs.exists(path + "/QuickCheck.pkl")
@@ -463,9 +466,9 @@ async fn main {
     "orphans" => run_spec_cmd(rest, plans => render_orphans(plans))
     "decisions" => run_spec_cmd(rest, plans => render_decisions(plans))
     "implementations" =>
-      run_spec_cmd_ctx(rest, (plans, root, _tags) => render_implementations(
-        plans, root,
-      ))
+      run_spec_cmd_ctx(rest, (plans, root, _tags) => {
+        render_implementations(plans, root)
+      })
     "next" => run_spec_cmd(rest, plans => render_next(plans))
     "spec" => run_spec_render_cmd(rest)
     "goals" => run_spec_cmd(rest, plans => render_goals(plans))
@@ -501,22 +504,25 @@ async fn main {
 async fn run_spec_cmd(
   rest : ArrayView[String],
   render : (Array[@model.Plan]) -> String,
-) -> Int {
-  let sa = match (try? parse_spec_args(rest)) {
+) -> Int32 {
+  let sa = match (Ok(parse_spec_args(rest)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
       return 1
     }
   }
-  match (try? validate_spec_mode_flags(sa, false, false)) {
+  match
+    (Ok(validate_spec_mode_flags(sa, false, false)) catch {
+      error => Err(error)
+    }) {
     Ok(_) => ()
     Err(e) => {
       eprintln_pkspec(err_message(e))
       return 1
     }
   }
-  let plans = match (try? load_plans(sa)) {
+  let plans = match (Ok(load_plans(sa)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -537,15 +543,18 @@ async fn run_spec_cmd(
 async fn run_spec_cmd_ctx(
   rest : ArrayView[String],
   render : (Array[@model.Plan], String, Array[String]) -> String,
-) -> Int {
-  let sa = match (try? parse_spec_args(rest)) {
+) -> Int32 {
+  let sa = match (Ok(parse_spec_args(rest)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
       return 1
     }
   }
-  match (try? validate_spec_mode_flags(sa, false, false)) {
+  match
+    (Ok(validate_spec_mode_flags(sa, false, false)) catch {
+      error => Err(error)
+    }) {
     Ok(_) => ()
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -553,7 +562,7 @@ async fn run_spec_cmd_ctx(
     }
   }
   let root = resolve_root(sa)
-  let plans = match (try? load_plans(sa)) {
+  let plans = match (Ok(load_plans(sa)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -569,15 +578,18 @@ async fn run_spec_cmd_ctx(
 /// either write it to stdout, or — with `--output PATH` — atomically write it
 /// to PATH (mkdir-p the parent, write `PATH.tmp`, rename) and print the
 /// `pkspec: wrote <path> (N entries)` notice on stderr.
-async fn run_spec_render_cmd(rest : ArrayView[String]) -> Int {
-  let sa = match (try? parse_spec_args(rest)) {
+async fn run_spec_render_cmd(rest : ArrayView[String]) -> Int32 {
+  let sa = match (Ok(parse_spec_args(rest)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
       return 1
     }
   }
-  match (try? validate_spec_mode_flags(sa, false, false)) {
+  match
+    (Ok(validate_spec_mode_flags(sa, false, false)) catch {
+      error => Err(error)
+    }) {
     Ok(_) => ()
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -585,7 +597,7 @@ async fn run_spec_render_cmd(rest : ArrayView[String]) -> Int {
     }
   }
   let root = resolve_root(sa)
-  let plans = match (try? load_plans(sa)) {
+  let plans = match (Ok(load_plans(sa)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -598,7 +610,8 @@ async fn run_spec_render_cmd(rest : ArrayView[String]) -> Int {
     return 0
   }
   let n = spec_entry_count(plans, sa.tags)
-  match (try? write_output_atomic(sa.output, doc)) {
+  match
+    (Ok(write_output_atomic(sa.output, doc)) catch { error => Err(error) }) {
     Ok(_) => {
       eprintln_pkspec("wrote \{sa.output} (\{n} entries)")
       0
@@ -614,7 +627,7 @@ async fn run_spec_render_cmd(rest : ArrayView[String]) -> Int {
 /// Atomically write `doc` to `path` (Go: `os.MkdirAll(dir)`, write
 /// `path+".tmp"`, `os.Rename`). The rename is the atomic publish step so a
 /// reader never observes a half-written SPEC.
-async fn write_output_atomic(path : String, doc : String) -> Unit raise {
+async fn write_output_atomic(path : String, doc : String) -> Unit {
   let dir = dir_name(path)
   // Go's os.MkdirAll is a no-op when the dir already exists; @xfs.mkdir errors
   // ("File exists") in that case, so guard on existence to match MkdirAll.
@@ -713,8 +726,8 @@ fn parse_docs_args(args : ArrayView[String]) -> DocsArgs raise {
 ///|
 /// Run `docs`: parse flags, require --audience, load plans (goal/severity
 /// filtered), render the audience projection to stdout.
-async fn run_docs_cmd(rest : ArrayView[String]) -> Int {
-  let da = match (try? parse_docs_args(rest)) {
+async fn run_docs_cmd(rest : ArrayView[String]) -> Int32 {
+  let da = match (Ok(parse_docs_args(rest)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -738,10 +751,14 @@ async fn run_docs_cmd(rest : ArrayView[String]) -> Int {
     output: "",
   }
   let plans = match
-    (try? load_plans(
-      sa,
-      no_input_msg="docs needs at least one Spec.pkl/Test.pkl path (or use --discover, or place a SPEC.pkl at the repo root)",
-    )) {
+    (Ok(
+      load_plans(
+        sa,
+        no_input_msg="docs needs at least one Spec.pkl/Test.pkl path (or use --discover, or place a SPEC.pkl at the repo root)",
+      ),
+    ) catch {
+      error => Err(error)
+    }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -773,29 +790,32 @@ fn parse_check_args(args : ArrayView[String]) -> CheckArgs raise {
       rest.push(a)
     }
   }
-  CheckArgs::{ spec: parse_spec_args(rest[:]), strict }
+  CheckArgs::{ spec: parse_spec_args(rest[:]), strict, }
 }
 
 ///|
 /// Run `check`: load plans (goal/severity filtered), cross-reference declared
 /// specs vs implementations, optionally verify Implementation.at on disk, and
 /// write success to stdout / failure detail to stderr with exit 0/1.
-async fn run_check_cmd(rest : ArrayView[String]) -> Int {
-  let ca = match (try? parse_check_args(rest)) {
+async fn run_check_cmd(rest : ArrayView[String]) -> Int32 {
+  let ca = match (Ok(parse_check_args(rest)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
       return 1
     }
   }
-  match (try? validate_spec_mode_flags(ca.spec, false, false)) {
+  match
+    (Ok(validate_spec_mode_flags(ca.spec, false, false)) catch {
+      error => Err(error)
+    }) {
     Ok(_) => ()
     Err(e) => {
       eprintln_pkspec(err_message(e))
       return 1
     }
   }
-  let plans = match (try? load_plans(ca.spec)) {
+  let plans = match (Ok(load_plans(ca.spec)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -818,7 +838,7 @@ async fn run_check_cmd(rest : ArrayView[String]) -> Int {
 /// `--scan` walk (Go's `--scan only supported by lint/graph` + `--skip-dir
 /// requires --scan` guards + `ScanSourcesWithOptions`). Returns the harvested
 /// SourceRefs (empty when no `--scan`).
-async fn resolve_scan_sources(sa : SpecArgs) -> Array[SourceRef] raise {
+async fn resolve_scan_sources(sa : SpecArgs) -> Array[SourceRef] {
   if sa.scan.length() == 0 {
     return []
   }
@@ -827,8 +847,8 @@ async fn resolve_scan_sources(sa : SpecArgs) -> Array[SourceRef] raise {
 
 ///|
 /// Run `graph`: load plans, run any `--scan` walk, emit graphviz DOT.
-async fn run_graph_cmd_dispatch(rest : ArrayView[String]) -> Int {
-  let sa = match (try? parse_spec_args(rest)) {
+async fn run_graph_cmd_dispatch(rest : ArrayView[String]) -> Int32 {
+  let sa = match (Ok(parse_spec_args(rest)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -836,7 +856,10 @@ async fn run_graph_cmd_dispatch(rest : ArrayView[String]) -> Int {
     }
   }
   // graph allows --scan but is not lint mode (so --lint-disable is rejected).
-  match (try? validate_spec_mode_flags(sa, true, false)) {
+  match
+    (Ok(validate_spec_mode_flags(sa, true, false)) catch {
+      error => Err(error)
+    }) {
     Ok(_) => ()
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -844,14 +867,15 @@ async fn run_graph_cmd_dispatch(rest : ArrayView[String]) -> Int {
     }
   }
   let root = resolve_root(sa)
-  let plans = match (try? load_plans(sa)) {
+  let plans = match (Ok(load_plans(sa)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
       return 1
     }
   }
-  let sources = match (try? resolve_scan_sources(sa)) {
+  let sources = match
+    (Ok(resolve_scan_sources(sa)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -866,8 +890,8 @@ async fn run_graph_cmd_dispatch(rest : ArrayView[String]) -> Int {
 /// Run `lint`: load plans, run any `--scan` walk, render the lint report, and
 /// route the report to stdout / the `N lint error(s)` message to stderr with
 /// exit 0/1.
-async fn run_lint_cmd_dispatch(rest : ArrayView[String]) -> Int {
-  let sa = match (try? parse_spec_args(rest)) {
+async fn run_lint_cmd_dispatch(rest : ArrayView[String]) -> Int32 {
+  let sa = match (Ok(parse_spec_args(rest)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -875,21 +899,23 @@ async fn run_lint_cmd_dispatch(rest : ArrayView[String]) -> Int {
     }
   }
   // lint allows both --scan and --lint-disable.
-  match (try? validate_spec_mode_flags(sa, true, true)) {
+  match
+    (Ok(validate_spec_mode_flags(sa, true, true)) catch { error => Err(error) }) {
     Ok(_) => ()
     Err(e) => {
       eprintln_pkspec(err_message(e))
       return 1
     }
   }
-  let plans = match (try? load_plans(sa)) {
+  let plans = match (Ok(load_plans(sa)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
       return 1
     }
   }
-  let sources = match (try? resolve_scan_sources(sa)) {
+  let sources = match
+    (Ok(resolve_scan_sources(sa)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -938,7 +964,10 @@ fn split_on_comma(s : String) -> Array[String] {
 /// same machine. Returns "" on failure (no decision is then "in the future",
 /// which is the safe degrade).
 async fn utc_today() -> String {
-  match (try? @process.collect_output("date", ["-u", "+%Y-%m-%d"])) {
+  match
+    (Ok(@process.collect_output("date", ["-u", "+%Y-%m-%d"])) catch {
+      error => Err(error)
+    }) {
     Ok((0, out_data, _)) =>
       @utf8.decode_lossy(out_data.binary()[:]).trim_space().to_string()
     _ => ""
@@ -948,7 +977,7 @@ async fn utc_today() -> String {
 ///|
 /// Run `doctor`: parse `--quiet` / `--json`, probe the environment, write the
 /// report to stdout, and exit 1 iff a required tool is missing.
-async fn run_doctor_cmd(rest : ArrayView[String]) -> Int {
+async fn run_doctor_cmd(rest : ArrayView[String]) -> Int32 {
   let mut quiet = false
   let mut json_out = false
   for a in rest {
@@ -966,7 +995,9 @@ async fn run_doctor_cmd(rest : ArrayView[String]) -> Int {
         }
       _ =>
         if a.has_prefix("--") {
-          eprintln_pkspec("flag provided but not defined: -\{strip_dashes(name)}")
+          eprintln_pkspec(
+            "flag provided but not defined: -\{strip_dashes(name)}",
+          )
           return 1
         } else {
           eprintln_pkspec("doctor takes no positional args, got [\{a}]")

@@ -19,7 +19,7 @@
 /// MoonBit's `UInt` is exactly 32-bit unsigned, so `<<` / `>>` wrap / logical-
 /// shift the same way Go's uint32 does (no explicit mask needed — the type is
 /// already 32-bit).
-fn xorshift32_step(s : UInt) -> UInt {
+fn xorshift32_step(s : UInt32) -> UInt32 {
   let mut x = s
   x = x ^ (x << 13)
   x = x ^ (x >> 17)
@@ -33,7 +33,7 @@ fn xorshift32_step(s : UInt) -> UInt {
 /// the full uint32 range without the signed-32-bit clamp), and must be within
 /// `[0, 4294967295]`. Returns the seed as `UInt` or the exact Go error string
 /// on range violation (both the low and high bound, matching Go's two checks).
-fn iteration_seed_uint32(seed : Int64) -> Result_[UInt, String] {
+fn iteration_seed_uint32(seed : Int64) -> Result_[UInt32, String] {
   if seed < 0L || seed > 4294967295L {
     return Err(
       "iterationSeed must be within uint32 range [0, 4294967295], got \{seed}",
@@ -57,7 +57,7 @@ priv enum Result_[T, E] {
 /// `deriveInt`: `span = hi - lo + 1; if span <= 0 { lo }; lo + seed % span`.
 /// The modulo is computed on the unsigned seed (Go uses `uint64(seed) %
 /// uint64(span)`); span is positive here so the result fits in `Int`.
-fn derive_int(seed : UInt, lo : Int, hi : Int) -> Int {
+fn derive_int(seed : UInt32, lo : Int32, hi : Int32) -> Int32 {
   let span = hi - lo + 1
   if span <= 0 {
     return lo
@@ -86,9 +86,9 @@ fn sorted_input_names(m : Map[String, @model.IntInput]) -> Array[String] {
 fn generate_inputs(
   specs : Map[String, @model.IntInput],
   names : Array[String],
-  seed : UInt,
-) -> Map[String, Int] {
-  let out : Map[String, Int] = {}
+  seed : UInt32,
+) -> Map[String, Int32] {
+  let out : Map[String, Int32] = {}
   for idx, n in names {
     let mut sub = seed
     for _ in 0..<idx {
@@ -107,9 +107,9 @@ fn generate_inputs(
 /// shrink probes (Go passes `iter = -1`, `seed = 0`).
 fn compose_input_env(
   extra : Map[String, String],
-  values : Map[String, Int],
-  iter : Int,
-  seed : UInt,
+  values : Map[String, Int32],
+  iter : Int32,
+  seed : UInt32,
 ) -> Map[String, String] {
   let out : Map[String, String] = {}
   for k, v in extra {
@@ -126,7 +126,7 @@ fn compose_input_env(
 ///|
 /// Format an input set for the failure / shrink report, mirroring Go
 /// `formatInputs`: `{A=.., B=..}` with names in the sorted (stable) order.
-fn format_inputs(names : Array[String], m : Map[String, Int]) -> String {
+fn format_inputs(names : Array[String], m : Map[String, Int32]) -> String {
   let parts : Array[String] = []
   for n in names {
     parts.push("\{n}=\{m.get(n).unwrap()}")
@@ -136,7 +136,7 @@ fn format_inputs(names : Array[String], m : Map[String, Int]) -> String {
 
 ///|
 /// Go `pluralS`: "" for exactly one, "s" otherwise.
-fn plural_s(n : Int) -> String {
+fn plural_s(n : Int32) -> String {
   if n == 1 {
     ""
   } else {
@@ -145,8 +145,8 @@ fn plural_s(n : Int) -> String {
 }
 
 ///|
-fn copy_int_map(m : Map[String, Int]) -> Map[String, Int] {
-  let out : Map[String, Int] = {}
+fn copy_int_map(m : Map[String, Int32]) -> Map[String, Int32] {
+  let out : Map[String, Int32] = {}
   for k, v in m {
     out[k] = v
   }
@@ -180,7 +180,7 @@ async fn run_input_iterated(
   state : Map[String, String],
   spec_ref : Array[String],
   mode : @model.Mode,
-  start : Int64,
+  start : @bench.Timestamp,
   refresh_snapshots : Bool,
   source_path : String,
   update_inline : Bool,
@@ -193,7 +193,7 @@ async fn run_input_iterated(
     Ok(s) => s
     Err(msg) => {
       let res = Result::synthetic(name, Errored, [msg], spec_ref)
-      res.duration_ms = @async.now() - start
+      res.duration_ms = elapsed_ms(start)
       return res
     }
   }
@@ -203,17 +203,30 @@ async fn run_input_iterated(
     let values = generate_inputs(t.inputs, names, seed)
     let iter_env = compose_input_env(state, values, i, seed)
     last = run_attempt(
-      name, t, defaults, workdir, iter_env, spec_ref, mode, refresh_snapshots,
-      source_path, update_inline, refresh_http, http_replay_only, refresh_ai,
+      name, t, defaults, workdir, iter_env, spec_ref, mode, refresh_snapshots, source_path,
+      update_inline, refresh_http, http_replay_only, refresh_ai,
     )
     if not(last.outcome is Passed) {
       let mut shrunk = values
       let mut shrink_trace = ""
       if t.shrink && t.shrink_attempts > 0 {
         let (s, tr) = shrink_inputs(
-          name, t, defaults, workdir, state, spec_ref, mode, names, values,
-          t.shrink_attempts, refresh_snapshots, source_path, update_inline,
-          refresh_http, http_replay_only, refresh_ai,
+          name,
+          t,
+          defaults,
+          workdir,
+          state,
+          spec_ref,
+          mode,
+          names,
+          values,
+          t.shrink_attempts,
+          refresh_snapshots,
+          source_path,
+          update_inline,
+          refresh_http,
+          http_replay_only,
+          refresh_ai,
         )
         shrunk = s
         shrink_trace = tr
@@ -225,7 +238,7 @@ async fn run_input_iterated(
       prepend_reason(last, header)
       last.attempts = i + 1
       last.passed_attempts = passed
-      last.duration_ms = @async.now() - start
+      last.duration_ms = elapsed_ms(start)
       return last
     }
     passed = passed + 1
@@ -234,7 +247,7 @@ async fn run_input_iterated(
   last.attempts = t.iterations
   last.passed_attempts = passed
   last.outcome = Passed
-  last.duration_ms = @async.now() - start
+  last.duration_ms = elapsed_ms(start)
   last
 }
 
@@ -252,7 +265,7 @@ async fn run_iterated(
   state : Map[String, String],
   spec_ref : Array[String],
   mode : @model.Mode,
-  start : Int64,
+  start : @bench.Timestamp,
   refresh_snapshots : Bool,
   source_path : String,
   update_inline : Bool,
@@ -264,7 +277,7 @@ async fn run_iterated(
     Ok(s) => s
     Err(msg) => {
       let res = Result::synthetic(name, Errored, [msg], spec_ref)
-      res.duration_ms = @async.now() - start
+      res.duration_ms = elapsed_ms(start)
       return res
     }
   }
@@ -278,17 +291,29 @@ async fn run_iterated(
     iter_env["PKSPEC_ITERATION"] = "\{i}"
     iter_env["PKSPEC_SEED"] = "\{seed}"
     last = run_attempt(
-      name, t, defaults, workdir, iter_env, spec_ref, mode, refresh_snapshots,
-      source_path, update_inline, refresh_http, http_replay_only, refresh_ai,
+      name, t, defaults, workdir, iter_env, spec_ref, mode, refresh_snapshots, source_path,
+      update_inline, refresh_http, http_replay_only, refresh_ai,
     )
     if not(last.outcome is Passed) {
       let mut min_seed = seed
       let mut shrink_trace = ""
       if t.shrink && t.shrink_attempts > 0 {
         let (s, tr) = shrink_seed(
-          name, t, defaults, workdir, state, spec_ref, mode, seed,
-          t.shrink_attempts, refresh_snapshots, source_path, update_inline,
-          refresh_http, http_replay_only, refresh_ai,
+          name,
+          t,
+          defaults,
+          workdir,
+          state,
+          spec_ref,
+          mode,
+          seed,
+          t.shrink_attempts,
+          refresh_snapshots,
+          source_path,
+          update_inline,
+          refresh_http,
+          http_replay_only,
+          refresh_ai,
         )
         min_seed = s
         shrink_trace = tr
@@ -300,7 +325,7 @@ async fn run_iterated(
       prepend_reason(last, header)
       last.attempts = i + 1
       last.passed_attempts = passed
-      last.duration_ms = @async.now() - start
+      last.duration_ms = elapsed_ms(start)
       return last
     }
     passed = passed + 1
@@ -309,7 +334,7 @@ async fn run_iterated(
   last.attempts = t.iterations
   last.passed_attempts = passed
   last.outcome = Passed
-  last.duration_ms = @async.now() - start
+  last.duration_ms = elapsed_ms(start)
   last
 }
 
@@ -328,15 +353,15 @@ async fn shrink_inputs(
   spec_ref : Array[String],
   mode : @model.Mode,
   names : Array[String],
-  current : Map[String, Int],
-  budget_in : Int,
+  current : Map[String, Int32],
+  budget_in : Int32,
   refresh_snapshots : Bool,
   source_path : String,
   update_inline : Bool,
   refresh_http : Bool,
   http_replay_only : Bool,
   refresh_ai : Bool,
-) -> (Map[String, Int], String) {
+) -> (Map[String, Int32], String) {
   let working = copy_int_map(current)
   let trace : Array[String] = []
   let mut budget = budget_in
@@ -346,7 +371,10 @@ async fn shrink_inputs(
       if budget <= 0 {
         break
       }
-      let cands = int_shrink_candidates(working.get(n).unwrap(), t.inputs.get(n).unwrap().lo)
+      let cands = int_shrink_candidates(
+        working.get(n).unwrap(),
+        t.inputs.get(n).unwrap().lo,
+      )
       for cand in cands {
         if budget <= 0 {
           break
@@ -356,8 +384,8 @@ async fn shrink_inputs(
         probe[n] = cand
         let env = compose_input_env(extra_env, probe, -1, 0)
         let res = run_attempt(
-          name, t, defaults, workdir, env, spec_ref, mode, refresh_snapshots,
-          source_path, update_inline, refresh_http, http_replay_only, refresh_ai,
+          name, t, defaults, workdir, env, spec_ref, mode, refresh_snapshots, source_path,
+          update_inline, refresh_http, http_replay_only, refresh_ai,
         )
         if not(res.outcome is Passed) {
           trace.push(
@@ -387,11 +415,11 @@ async fn shrink_inputs(
 /// Per-kind int shrink candidates, mirroring Go `intShrinkCandidates`: order
 /// reductions most-aggressive first — jump to `lo`, then halfway, then
 /// decrement — filtering duplicates / out-of-range probes exactly as Go does.
-fn int_shrink_candidates(val : Int, lo : Int) -> Array[Int] {
+fn int_shrink_candidates(val : Int32, lo : Int32) -> Array[Int32] {
   if val == lo {
     return []
   }
-  let out : Array[Int] = [lo]
+  let out : Array[Int32] = [lo]
   let half = lo + (val - lo) / 2
   if half != val && half != lo {
     out.push(half)
@@ -415,20 +443,20 @@ async fn shrink_seed(
   extra_env : Map[String, String],
   spec_ref : Array[String],
   mode : @model.Mode,
-  fail_seed : UInt,
-  budget_in : Int,
+  fail_seed : UInt32,
+  budget_in : Int32,
   refresh_snapshots : Bool,
   source_path : String,
   update_inline : Bool,
   refresh_http : Bool,
   http_replay_only : Bool,
   refresh_ai : Bool,
-) -> (UInt, String) {
+) -> (UInt32, String) {
   let trace : Array[String] = []
   let mut current = fail_seed
   let mut budget = budget_in
   while budget > 0 {
-    let probes : Array[UInt] = []
+    let probes : Array[UInt32] = []
     if current > 1 {
       probes.push(current / 2)
     }
@@ -451,8 +479,8 @@ async fn shrink_seed(
       env["PKSPEC_ITERATION"] = "-1"
       env["PKSPEC_SEED"] = "\{candidate}"
       let res = run_attempt(
-        name, t, defaults, workdir, env, spec_ref, mode, refresh_snapshots,
-        source_path, update_inline, refresh_http, http_replay_only, refresh_ai,
+        name, t, defaults, workdir, env, spec_ref, mode, refresh_snapshots, source_path,
+        update_inline, refresh_http, http_replay_only, refresh_ai,
       )
       if not(res.outcome is Passed) {
         trace.push("shrink: seed \{candidate} also fails")

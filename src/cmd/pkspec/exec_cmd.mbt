@@ -99,7 +99,9 @@ fn parse_exec_args(args : ArrayView[String]) -> ExecArgs raise {
       "--rerun-failed" => rerun_failed = true
       _ =>
         if a.has_prefix("-") {
-          raise SpecCliError("flag provided but not defined: -\{strip_dashes(name)}")
+          raise SpecCliError(
+            "flag provided but not defined: -\{strip_dashes(name)}",
+          )
         } else {
           // Go: "exec takes no positional args, got [...]".
           raise SpecCliError("exec takes no positional args, got [\{a}]")
@@ -252,8 +254,8 @@ fn go_dquote(s : String) -> String {
 ///|
 /// Run `exec`: load the plan, filter + sort tests, run each ModeCmd test, emit
 /// progress + summary to stderr, return the exit code.
-async fn run_exec_cmd(rest : ArrayView[String]) -> Int {
-  let ea = match (try? parse_exec_args(rest)) {
+async fn run_exec_cmd(rest : ArrayView[String]) -> Int32 {
+  let ea = match (Ok(parse_exec_args(rest)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -263,7 +265,8 @@ async fn run_exec_cmd(rest : ArrayView[String]) -> Int {
   // Go: filepath.Abs(file) then config.Load. The embedded evaluator resolves
   // the (relative) module + amends chain; the workdir is the module's dir.
   let abs = abs_path(ea.file)
-  let plan = match (try? load_exec_plan(ea.file, abs)) {
+  let plan = match
+    (Ok(load_exec_plan(ea.file, abs)) catch { error => Err(error) }) {
     Ok(v) => v
     Err(e) => {
       eprintln_pkspec(err_message(e))
@@ -313,7 +316,8 @@ async fn run_exec_cmd(rest : ArrayView[String]) -> Int {
     }
   }
   if ea.shard_spec != "" {
-    let (k, n) = match (try? parse_shard_spec(ea.shard_spec)) {
+    let (k, n) = match
+      (Ok(parse_shard_spec(ea.shard_spec)) catch { error => Err(error) }) {
       Ok(v) => v
       Err(e) => {
         eprintln_pkspec(err_message(e))
@@ -487,10 +491,21 @@ async fn run_exec_cmd(rest : ArrayView[String]) -> Int {
       let remaining = total_timeout_ms - elapsed
       let budget = if remaining > 0L { remaining } else { 1L }
       match
-        (@async.with_timeout_opt(budget.to_int(), () => run_exec_one(
-          name, t, defaults, workdir, test_state, ea.refresh_snapshots, abs,
-          ea.update_inline, ea.refresh_http, ea.http_replay_only, ea.refresh_ai,
-        )) catch {
+        (@async.with_timeout_opt(budget.to_int(), () => {
+          run_exec_one(
+            name,
+            t,
+            defaults,
+            workdir,
+            test_state,
+            ea.refresh_snapshots,
+            abs,
+            ea.update_inline,
+            ea.refresh_http,
+            ea.http_replay_only,
+            ea.refresh_ai,
+          )
+        }) catch {
           _ => None
         }) {
         Some(r) => r
@@ -499,13 +514,25 @@ async fn run_exec_cmd(rest : ArrayView[String]) -> Int {
         // which normalizes identically to Go's measured value.
         None =>
           @executor.Result::synthetic(
-            name, @executor.Errored, ["aborted by total-timeout"], t.spec_ref,
+            name,
+            @executor.Errored,
+            ["aborted by total-timeout"],
+            t.spec_ref,
           )
       }
     } else {
       run_exec_one(
-        name, t, defaults, workdir, test_state, ea.refresh_snapshots, abs,
-        ea.update_inline, ea.refresh_http, ea.http_replay_only, ea.refresh_ai,
+        name,
+        t,
+        defaults,
+        workdir,
+        test_state,
+        ea.refresh_snapshots,
+        abs,
+        ea.update_inline,
+        ea.refresh_http,
+        ea.http_replay_only,
+        ea.refresh_ai,
       )
     }
 
@@ -563,7 +590,10 @@ async fn run_exec_cmd(rest : ArrayView[String]) -> Int {
   // ON by default; --no-record-timings disables. A write failure is a
   // non-fatal warning to stderr (does not change the exit code).
   if not(ea.no_record_timings) {
-    match (try? record_timings(timings_path, plan, results)) {
+    match
+      (Ok(record_timings(timings_path, plan, results)) catch {
+        error => Err(error)
+      }) {
       Ok(_) => ()
       Err(e) => @stdio.stderr.write("pkspec: warning: record timings: \{e}\n")
     }
@@ -576,7 +606,10 @@ async fn run_exec_cmd(rest : ArrayView[String]) -> Int {
     let base = strip_ext(base_name(abs))
     let junit_path = ea.junit_reports + "/" + base + ".xml"
     let suite = @executor.build_suite(abs, results, tally)
-    match (try? @executor.write_junit_suite(junit_path, suite)) {
+    match
+      (Ok(@executor.write_junit_suite(junit_path, suite)) catch {
+        error => Err(error)
+      }) {
       Ok(_) => ()
       Err(e) =>
         @stdio.stderr.write("pkspec: warning: write junit report: \{e}\n")
@@ -626,8 +659,18 @@ async fn run_exec_one(
   refresh_ai : Bool,
 ) -> @executor.Result {
   @executor.run_one(
-    name, t, defaults, workdir, state, t.spec_ref, refresh_snapshots~,
-    source_path~, update_inline~, refresh_http~, http_replay_only~, refresh_ai~,
+    name,
+    t,
+    defaults,
+    workdir,
+    state,
+    t.spec_ref,
+    refresh_snapshots~,
+    source_path~,
+    update_inline~,
+    refresh_http~,
+    http_replay_only~,
+    refresh_ai~,
   )
 }
 
@@ -650,7 +693,7 @@ async fn print_hook_failure(hr : @executor.StepResult) -> Unit {
 /// Load the Test.pkl plan for `exec`. `rel` is the path passed on the CLI (the
 /// embedded evaluator resolves it + its amends chain), `abs` is its
 /// absolutized form recorded as the plan's source path.
-async fn load_exec_plan(rel : String, abs : String) -> @model.Plan raise {
+async fn load_exec_plan(rel : String, abs : String) -> @model.Plan {
   let json = @config.eval_module_to_json(rel)
   @model.plan_from_json(json, abs)
 }

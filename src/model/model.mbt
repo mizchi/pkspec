@@ -70,7 +70,7 @@ pub struct HttpRequest {
   // The raw `bodyJson` value (any JSON shape) or None. Carried as `Json` so the
   // executor can JSON-encode it after `$VAR` expansion (Go `expandJsonValue`).
   body_json : Json?
-  timeout_sec : Int
+  timeout_sec : Int32
 }
 
 ///|
@@ -95,14 +95,14 @@ pub struct ReferenceSnapshot {
 /// exact wording.
 pub struct ReferenceTest {
   cmd : String?
-  steps_count : Int
-  parallel_steps_count : Int
+  steps_count : Int32
+  parallel_steps_count : Int32
   shell : String
   env : Map[String, String]
   workdir : String?
   stdin : String?
-  timeout_sec : Int
-  expect_exit_code : Int
+  timeout_sec : Int32
+  expect_exit_code : Int32
 }
 
 ///|
@@ -120,7 +120,7 @@ pub struct SqlSpec {
   // CLI (which cannot bind argv `?`).
   args : Array[Json]
   // `expectRowCount` (Go `*int`): None = no rowcount assertion.
-  expect_row_count : Int?
+  expect_row_count : Int32?
   // gjson-path -> expected JSON value, against the row array (Go `map[string]any`).
   expect_rows_json_path : Map[String, Json]
 }
@@ -171,7 +171,7 @@ pub(all) struct PlaywrightTestSpec {
   grep : String?
   project : Array[String]
   // `--workers <n>` override (Go `*int`): None leaves auto-sizing in effect.
-  workers : Int?
+  workers : Int32?
   // `--shard <i/n>` (Go `*string`): None = no shard.
   shard : String?
 }
@@ -179,8 +179,8 @@ pub(all) struct PlaywrightTestSpec {
 ///|
 /// An `eventually` poll spec on a Step. Mirrors Go `config.Eventually`.
 pub struct Eventually {
-  interval_ms : Int
-  timeout_sec : Int
+  interval_ms : Int32
+  timeout_sec : Int32
 }
 
 ///|
@@ -218,10 +218,10 @@ pub struct Step {
   stdin : String?
   env : Map[String, String]
   workdir : String?
-  timeout_sec : Int
+  timeout_sec : Int32
   // shell stream assertions (Go `Step.ExpectExitCode` / `ExpectStdout*` /
   // `ExpectStderr*`). Same shape as the cmd-body assertions.
-  expect_exit_code : Int
+  expect_exit_code : Int32
   expect_stdout : String?
   expect_stderr : String?
   expect_stdout_contains : Array[String]
@@ -237,14 +237,14 @@ pub struct Step {
   capture_exit_code : String?
   // sequential control (Go `Step.Always` / `Repeat`).
   always : Bool
-  repeat : Int
+  repeat : Int32
   // HTTP-only fields. `validateStepKind` rejects a shell step that sets any of
   // them; the executor (P4a) reads them for the `http` step kind. The JSONPath
   // / header maps carry the full key/value pairs (Go `map[string]any` /
   // `map[string]string`), not just a count, so the http assertions / captures
   // run.
-  expect_status : Int?
-  expect_status_between : Array[Int]
+  expect_status : Int32?
+  expect_status_between : Array[Int32]
   expect_body_equals : String?
   expect_body_contains : String?
   expect_body_json_path : Map[String, Json]
@@ -283,8 +283,8 @@ pub struct Background {
   workdir : String?
   ready_probe : String?
   ready_stdout_matches : String?
-  ready_timeout_sec : Int
-  grace_timeout_sec : Int
+  ready_timeout_sec : Int32
+  grace_timeout_sec : Int32
   port_env : String?
 }
 
@@ -299,7 +299,7 @@ pub struct Hook {
   shell : String
   env : Map[String, String]
   workdir : String?
-  timeout_sec : Int
+  timeout_sec : Int32
   capture_stdout : String?
   always_run : Bool
 }
@@ -319,8 +319,8 @@ pub struct Defaults {
 /// rendered JSON) is the extension point for future StringInput / ListIntInput.
 pub struct IntInput {
   kind : String
-  lo : Int
-  hi : Int
+  lo : Int32
+  hi : Int32
 }
 
 ///|
@@ -342,7 +342,7 @@ pub struct Test {
   steps : Array[Step]
   parallel_steps : Array[Step]
   // cmd-body assertions
-  expect_exit_code : Int
+  expect_exit_code : Int32
   expect_stdout : String?
   expect_stderr : String?
   inline_stdout : String?
@@ -369,15 +369,15 @@ pub struct Test {
   env : Map[String, String]
   workdir : String?
   stdin : String?
-  timeout_sec : Int
+  timeout_sec : Int32
   // test-level
-  retries : Int
+  retries : Int32
   flaky_acceptable : Bool
   // property-based testing (Go `Test.Iterations` / `IterationSeed` / `Shrink` /
   // `ShrinkAttempts` / `Inputs`). When `iterations > 1`, the body runs once per
   // iteration with a per-iteration env; `inputs` non-empty switches to
   // input-space mode (typed value generation + per-input shrink).
-  iterations : Int
+  iterations : Int32
   // `iterationSeed` is a Pkl `Int(this >= 0 && this <= 4294967295)` — the FULL
   // uint32 range. It is carried as `Int64` (NOT `Int`) so values in the upper
   // half `[2^31, 2^32-1]` survive decode: `Int` is signed 32-bit and the
@@ -385,7 +385,7 @@ pub struct Test {
   // which would silently clamp the seed and produce the wrong xorshift32 stream.
   iteration_seed : Int64
   shrink : Bool
-  shrink_attempts : Int
+  shrink_attempts : Int32
   inputs : Map[String, IntInput]
   // background processes spawned around the body (Go `Test.Background`).
   backgrounds : Array[Background]
@@ -393,7 +393,7 @@ pub struct Test {
 
 ///|
 /// Count of `background` entries (Go `len(t.Background)`).
-pub fn Test::background_count(self : Test) -> Int {
+pub fn Test::background_count(self : Test) -> Int32 {
   self.backgrounds.length()
 }
 
@@ -401,12 +401,13 @@ pub fn Test::background_count(self : Test) -> Int {
 /// The body discriminant of a Test, mirroring Go `config.Mode`. `Invalid`
 /// covers zero-or-multiple bodies (an authoring error, also the auto-pending
 /// trigger for `tags`-has-"spec" tests).
+#derive(Eq)
 pub enum Mode {
   Invalid
   Cmd
   Steps
   ParallelSteps
-} derive(Eq)
+}
 
 ///|
 /// Classify the test body, mirroring Go `(*Test).Mode()`: exactly one of
@@ -439,13 +440,13 @@ pub fn Test::mode(self : Test) -> Mode {
 
 ///|
 /// Count of `steps` (Go `len(t.Steps)`).
-pub fn Test::steps_count(self : Test) -> Int {
+pub fn Test::steps_count(self : Test) -> Int32 {
   self.steps.length()
 }
 
 ///|
 /// Count of `parallelSteps` (Go `len(t.ParallelSteps)`).
-pub fn Test::parallel_steps_count(self : Test) -> Int {
+pub fn Test::parallel_steps_count(self : Test) -> Int32 {
   self.parallel_steps.length()
 }
 
@@ -455,7 +456,7 @@ pub struct Goal {
   id : String
   name : String
   description : String?
-  priority : Int
+  priority : Int32
   review_status : String
   deprecated : Bool
   rationale : String?

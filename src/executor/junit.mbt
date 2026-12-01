@@ -35,10 +35,10 @@ pub struct JUnitCase {
 /// A JUnit `<testsuite>` (Go `junit.Suite`).
 pub struct JUnitSuite {
   name : String
-  tests : Int
-  failures : Int
-  errors : Int
-  skipped : Int
+  tests : Int32
+  failures : Int32
+  errors : Int32
+  skipped : Int32
   cases : Array[JUnitCase]
 }
 
@@ -142,7 +142,9 @@ fn join_reasons_with_steps(r : Result) -> String {
     if sr.outcome is Passed || sr.outcome is Skipped {
       continue
     }
-    buf.write_string("  step \{junit_quote_name(sr.name)}: \{sr.outcome.to_string()}\n")
+    buf.write_string(
+      "  step \{junit_quote_name(sr.name)}: \{sr.outcome.to_string()}\n",
+    )
     for reason in sr.reasons {
       buf.write_string("    \{reason}\n")
     }
@@ -204,7 +206,7 @@ fn strip_ext_basename(path : String) -> String {
 /// (`xml.Header` + `MarshalIndent("", "  ")` + a trailing `\n`) and write it to
 /// `path`, creating the parent dir. Mirrors the `encoding/xml` element/attr
 /// layout + escaping for the JUnit struct shape.
-pub async fn write_junit_suite(path : String, suite : JUnitSuite) -> Unit raise {
+pub async fn write_junit_suite(path : String, suite : JUnitSuite) -> Unit {
   let body = marshal_suite(suite)
   let dir = junit_parent_of(path)
   // Mirror Go's MkdirAll (idempotent): skip when the dir already exists, since

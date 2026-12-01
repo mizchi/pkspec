@@ -1,0 +1,46 @@
+import {
+  "mizchi/pkspec/src/model",
+  "mizchi/x/process",
+  "mizchi/x/fs" @xfs,
+  "moonbitlang/async/signal",
+  "moonbitlang/async/process" @background_process,
+  "moonbitlang/async",
+  "moonbitlang/async/stdio",
+  "moonbitlang/async/socket",
+  "moonbitlang/x/sys",
+  "moonbitlang/core/bench",
+  "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/regexp",
+  "mizchi/x/http",
+  "moonbitlang/x/crypto",
+}
+
+warnings = "-29-20-6-1"
+
+options(
+  targets: {
+    "result.mbt": [ "native" ],
+    "assert.mbt": [ "native" ],
+    "executor.mbt": [ "native" ],
+    "steps.mbt": [ "native" ],
+    "http.mbt": [ "native" ],
+    "ai.mbt": [ "native" ],
+    "sql.mbt": [ "native" ],
+    "httpenv.mbt": [ "native" ],
+    "background.mbt": [ "native" ],
+    "hooks.mbt": [ "native" ],
+    "snapshot.mbt": [ "native" ],
+    "playwright.mbt": [ "native" ],
+    "playwrighttest.mbt": [ "native" ],
+    "playwright_harness.mbt": [ "native" ],
+    "base64.mbt": [ "native" ],
+    "junit_parse.mbt": [ "native" ],
+    "inline.mbt": [ "native" ],
+    "junit.mbt": [ "native" ],
+    "executor_wbtest.mbt": [ "native" ],
+    "playwright_wbtest.mbt": [ "native" ],
+    "http_wbtest.mbt": [ "native" ],
+    "ai_wbtest.mbt": [ "native" ],
+  },
+)

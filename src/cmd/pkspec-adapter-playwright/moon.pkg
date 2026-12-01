@@ -1,0 +1,14 @@
+import {
+  "mizchi/pkspec/src/adaptershim",
+  "moonbitlang/x/sys",
+  "moonbitlang/async",
+  "moonbitlang/async/stdio",
+}
+
+warnings = "-29-20"
+
+pkgtype(kind: "executable")
+
+options(
+  targets: { "main.mbt": [ "native" ] },
+)

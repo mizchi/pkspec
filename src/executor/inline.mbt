@@ -21,10 +21,12 @@
 // lock. Atomic tmp+rename IS ported (`write_atomic`).
 
 ///|
-priv suberror InlineError { InlineError(String) }
+priv suberror InlineError {
+  InlineError(String)
+}
 
 ///|
-impl Show for InlineError with output(self, logger) {
+impl Show for InlineError with fn output(self, logger) {
   let InlineError(msg) = self
   logger.write_string(msg)
 }
@@ -32,9 +34,9 @@ impl Show for InlineError with output(self, logger) {
 ///|
 /// Decode a String into its UTF-8 bytes as an `Array[Int]` (0..255), so the
 /// scanner/encoder operate on the exact byte stream Go's `[]byte` sees.
-fn str_to_bytes(s : String) -> Array[Int] {
+fn str_to_bytes(s : String) -> Array[Int32] {
   let b = @utf8.encode(s[:])
-  let out : Array[Int] = []
+  let out : Array[Int32] = []
   for i in 0..<b.length() {
     out.push(b[i].to_int() & 0xff)
   }
@@ -43,7 +45,7 @@ fn str_to_bytes(s : String) -> Array[Int] {
 
 ///|
 /// Re-encode a byte array (0..255) back into a String via lossy UTF-8 decode.
-fn bytes_arr_to_str(bs : Array[Int]) -> String {
+fn bytes_arr_to_str(bs : Array[Int32]) -> String {
   let arr : Array[Byte] = []
   for v in bs {
     arr.push((v & 0xff).to_byte())
@@ -53,7 +55,7 @@ fn bytes_arr_to_str(bs : Array[Int]) -> String {
 
 ///|
 /// Append every byte of `s`'s UTF-8 encoding onto `out`.
-fn push_str_bytes(out : Array[Int], s : String) -> Unit {
+fn push_str_bytes(out : Array[Int32], s : String) -> Unit {
   for v in str_to_bytes(s) {
     out.push(v)
   }
@@ -78,7 +80,9 @@ fn replace_inline_snapshot_field(
   // the raw bytes (matching Go's regexp.FindIndex byte offset of the match).
   let name_loc = find_name_line(src, block_name)
   if name_loc < 0 {
-    raise InlineError("inline: could not find name=\{go_quote(block_name)} in source")
+    raise InlineError(
+      "inline: could not find name=\{go_quote(block_name)} in source",
+    )
   }
 
   let open_idx = find_enclosing_open_brace(masked, name_loc)
@@ -102,7 +106,7 @@ fn replace_inline_snapshot_field(
     "\{indent}\{field_name} = new InlineSnapshot { state = \"match\"; value = \{encoded} }"
   }
 
-  let out : Array[Int] = []
+  let out : Array[Int32] = []
   for i in 0..<start_abs {
     out.push(src[i])
   }
@@ -115,8 +119,8 @@ fn replace_inline_snapshot_field(
 
 ///|
 priv struct FieldMatch {
-  start : Int
-  rhs_start : Int
+  start : Int32
+  rhs_start : Int32
   indent : String
 }
 
@@ -131,7 +135,7 @@ priv struct FieldMatch {
 /// offset of the FIRST matched byte (the indent start). We replicate by
 /// scanning each line, trimming, and matching `name = "<block>"` exactly,
 /// returning the line's first byte offset.
-fn find_name_line(src : Array[Int], block_name : String) -> Int {
+fn find_name_line(src : Array[Int32], block_name : String) -> Int32 {
   let target = str_to_bytes(block_name)
   let n = src.length()
   let mut line_start = 0
@@ -153,10 +157,10 @@ fn find_name_line(src : Array[Int], block_name : String) -> Int {
 /// Whether the byte range [lo, hi) is exactly `<ws>name<ws>=<ws>"<block>"<ws>`
 /// (Go's `^(\s*)name\s*=\s*"<block>"\s*$`). `\s` includes space/tab/CR/FF/VT.
 fn name_line_matches(
-  src : Array[Int],
-  lo : Int,
-  hi : Int,
-  target : Array[Int],
+  src : Array[Int32],
+  lo : Int32,
+  hi : Int32,
+  target : Array[Int32],
 ) -> Bool {
   let mut p = lo
   p = skip_ws(src, p, hi)
@@ -196,9 +200,9 @@ fn name_line_matches(
 /// the `^` is a line start within that slice. Returns absolute offsets +
 /// captured `[ \t]*` indent.
 fn find_field_assignment(
-  src : Array[Int],
-  lo : Int,
-  hi : Int,
+  src : Array[Int32],
+  lo : Int32,
+  hi : Int32,
   field_name : String,
 ) -> FieldMatch raise {
   let mut line_start = lo
@@ -222,9 +226,9 @@ fn find_field_assignment(
 /// Try to match `^([ \t]*)<field>\s*=\s*` at line starting `lo` (within the
 /// block, up to `hi`). Returns the field start, RHS start, and `[ \t]*` indent.
 fn try_field_line(
-  src : Array[Int],
-  lo : Int,
-  hi : Int,
+  src : Array[Int32],
+  lo : Int32,
+  hi : Int32,
   field_name : String,
 ) -> FieldMatch? {
   // Capture leading [ \t]* (the field start = lo; indent = these chars).
@@ -249,14 +253,14 @@ fn try_field_line(
   }
   p = p + 1
   p = skip_ws(src, p, hi)
-  Some(FieldMatch::{ start: indent_start, rhs_start: p, indent })
+  Some(FieldMatch::{ start: indent_start, rhs_start: p, indent, })
 }
 
 ///|
 /// Skip `\s` (space, tab, CR, LF, FF, VT) from `p` up to `hi`. NOTE: Go's `\s`
 /// in the field regex is between the field name and `=`; it does include `\n`.
 /// We replicate the full Go `\s` class.
-fn skip_ws(src : Array[Int], p : Int, hi : Int) -> Int {
+fn skip_ws(src : Array[Int32], p : Int32, hi : Int32) -> Int32 {
   let mut q = p
   while q < hi {
     let c = src[q]
@@ -275,7 +279,12 @@ fn skip_ws(src : Array[Int], p : Int, hi : Int) -> Int {
 }
 
 ///|
-fn match_literal(src : Array[Int], p : Int, hi : Int, lit : String) -> Bool {
+fn match_literal(
+  src : Array[Int32],
+  p : Int32,
+  hi : Int32,
+  lit : String,
+) -> Bool {
   let lb = str_to_bytes(lit)
   if p + lb.length() > hi {
     return false
@@ -289,8 +298,8 @@ fn match_literal(src : Array[Int], p : Int, hi : Int, lit : String) -> Bool {
 }
 
 ///|
-fn slice_bytes(src : Array[Int], lo : Int, hi : Int) -> Array[Int] {
-  let out : Array[Int] = []
+fn slice_bytes(src : Array[Int32], lo : Int32, hi : Int32) -> Array[Int32] {
+  let out : Array[Int32] = []
   for i in lo..<hi {
     out.push(src[i])
   }
@@ -302,7 +311,7 @@ fn slice_bytes(src : Array[Int], lo : Int, hi : Int) -> Array[Int] {
 /// at `start`. Handles single- / triple-quoted strings and nested `{ }`
 /// blocks; ends at the first newline at depth 0 outside any string, OR at a `}`
 /// that closes the enclosing block (depth -1). Faithful byte port.
-fn find_pkl_value_end(src : Array[Int], start : Int) -> Int {
+fn find_pkl_value_end(src : Array[Int32], start : Int32) -> Int32 {
   let n = src.length()
   let state_normal = 0
   let state_single = 1
@@ -381,13 +390,13 @@ fn find_pkl_value_end(src : Array[Int], start : Int) -> Int {
 /// `maskStringsAndComments`: copy of `src` with string interiors and `//` line
 /// comments replaced by spaces (newlines preserved), so the brace counter is
 /// not confused by braces inside strings/comments. Byte offsets are 1:1.
-fn mask_strings_and_comments(src : Array[Int]) -> Array[Int] {
+fn mask_strings_and_comments(src : Array[Int32]) -> Array[Int32] {
   let n = src.length()
-  let out : Array[Int] = []
+  let out : Array[Int32] = []
   for i in 0..<n {
     out.push(src[i])
   }
-  fn mask(from : Int, to : Int) -> Unit {
+  fn mask(from : Int32, to : Int32) -> Unit {
     let mut k = from
     while k < to && k < n {
       if out[k] != '\n'.to_int() {
@@ -461,7 +470,7 @@ fn mask_strings_and_comments(src : Array[Int]) -> Array[Int] {
 ///|
 /// `findEnclosingOpenBrace`: walk backwards from `from` to the unmatched `{`
 /// enclosing it. Operates on the masked copy. Raises Go's error on none.
-fn find_enclosing_open_brace(src : Array[Int], from : Int) -> Int raise {
+fn find_enclosing_open_brace(src : Array[Int32], from : Int32) -> Int32 raise {
   let mut depth = 0
   let mut i = from - 1
   while i >= 0 {
@@ -481,7 +490,10 @@ fn find_enclosing_open_brace(src : Array[Int], from : Int) -> Int raise {
 
 ///|
 /// `findMatchingCloseBrace`: forward-match the `}` for the `{` at `open_idx`.
-fn find_matching_close_brace(src : Array[Int], open_idx : Int) -> Int raise {
+fn find_matching_close_brace(
+  src : Array[Int32],
+  open_idx : Int32,
+) -> Int32 raise {
   let n = src.length()
   let mut depth = 0
   let mut i = open_idx
@@ -544,11 +556,13 @@ fn encode_double_quoted(s : String) -> String {
 
 ///|
 /// Lowercase hex of `n` with no leading zeros (Go's `%x`). `0` -> "0".
-fn to_hex_lower(n : Int) -> String {
+fn to_hex_lower(n : Int32) -> String {
   if n == 0 {
     return "0"
   }
-  let digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f']
+  let digits = [
+    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f',
+  ]
   let buf = StringBuilder::new()
   let tmp : Array[Char] = []
   let mut v = n
@@ -592,7 +606,7 @@ fn should_use_triple_quoted(s : String) -> Bool {
 }
 
 ///|
-fn count_char(s : String, target : Char) -> Int {
+fn count_char(s : String, target : Char) -> Int32 {
   let mut n = 0
   for c in s {
     if c == target {
@@ -676,7 +690,7 @@ fn replace_all(s : String, old : String, neww : String) -> String {
 /// `WriteAtomic`: write `data` to `path` via a sibling temp file + rename, so a
 /// crash mid-write cannot leave a half-rewritten module on disk. Mirrors Go's
 /// `os.WriteFile(tmp) + os.Rename(tmp, path)`.
-async fn write_atomic(path : String, data : String) -> Unit raise {
+async fn write_atomic(path : String, data : String) -> Unit {
   let tmp = path + ".pkspec.tmp"
   @xfs.write_file(tmp, data)
   @xfs.rename(tmp, path, replace=true)
@@ -691,7 +705,7 @@ async fn rewrite_inline(
   block_name : String,
   field_name : String,
   value : String,
-) -> Unit raise {
+) -> Unit {
   if source_path == "" {
     raise InlineError("no source path available")
   }
